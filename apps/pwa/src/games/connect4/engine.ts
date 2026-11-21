@@ -581,7 +581,7 @@ export class Connect4Game {
     if (row === -1) {
       this.invalidColumn = col;
       this.invalidTimer = INVALID_COLUMN_TIME;
-      this.audio.tone(160, 0.12, "square", 0.12);
+      this.soundInvalidColumn();
       return;
     }
     this.drop(col, row, YOU);
@@ -593,8 +593,7 @@ export class Connect4Game {
     line[col] = player;
     this.falling = { col, row, player, t: 0 };
     this.invalidColumn = -1;
-    // Soft thud: a falling pitch, like the original's.
-    this.audio.tone(player === YOU ? 180 : 150, 0.16, "sine", 0.3);
+    this.soundDrop(player);
   }
 
   private resolveDrop(fall: Fall): void {
@@ -611,7 +610,13 @@ export class Connect4Game {
 
     this.current = this.current === YOU ? COMPUTER : YOU;
     this.emitHud();
-    if (this.current === COMPUTER) this.scheduleAiMove();
+    if (this.current === COMPUTER) {
+      this.scheduleAiMove();
+    } else {
+      // Audible "over to you": on a phone you are often not watching the board
+      // while the computer thinks.
+      this.soundYourTurn();
+    }
   }
 
   private scheduleAiMove(): void {
@@ -636,6 +641,32 @@ export class Connect4Game {
     this.drop(col, row, COMPUTER);
   }
 
+  /**
+   * The two players have different voices, so you can tell whose disc landed
+   * without looking: yours is the lower clack, the computer's is higher.
+   */
+  private soundDrop(player: Disc): void {
+    if (player === YOU) {
+      this.audio.tone(196, 0.09, "square", 0.17);
+      this.audio.tone(147, 0.15, "triangle", 0.14, 0.05);
+    } else {
+      this.audio.tone(262, 0.09, "square", 0.15);
+      this.audio.tone(196, 0.15, "triangle", 0.12, 0.05);
+    }
+  }
+
+  /** A blunt buzz for a column that is already full. */
+  private soundInvalidColumn(): void {
+    this.audio.tone(150, 0.09, "square", 0.14);
+    this.audio.tone(110, 0.13, "square", 0.12, 0.1);
+  }
+
+  /** Soft two-note cue when the turn comes back to the human. */
+  private soundYourTurn(): void {
+    this.audio.tone(660, 0.07, "sine", 0.09);
+    this.audio.tone(880, 0.09, "sine", 0.08, 0.08);
+  }
+
   private finish(outcome: MatchOutcome): void {
     if (this.phase === "over") return;
     if (outcome === "win") this.wins += 1;
@@ -648,15 +679,19 @@ export class Connect4Game {
     this.emitHud();
 
     if (outcome === "win") {
-      [523.25, 659.25, 783.99, 1046.5].forEach((freq, index) => {
-        this.audio.tone(freq, 0.4, "triangle", 0.3, index * 0.12);
+      // A five-note fanfare, then the winning line rings on.
+      [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((freq, index) => {
+        this.audio.tone(freq, 0.4, "triangle", 0.28, index * 0.11);
       });
+      this.audio.tone(1567.98, 0.5, "sine", 0.16, 0.62);
     } else if (outcome === "draw") {
-      this.audio.tone(330, 0.4, "sine", 0.22);
-      this.audio.tone(220, 0.4, "sine", 0.22, 0.12);
+      this.audio.tone(392, 0.35, "sine", 0.2);
+      this.audio.tone(330, 0.45, "sine", 0.2, 0.16);
     } else {
-      this.audio.tone(220, 0.3, "sawtooth", 0.2);
-      this.audio.tone(165, 0.4, "sawtooth", 0.18, 0.15);
+      // Losing is a short, soft descent — losing should not be shouted at you.
+      [330, 262, 196].forEach((freq, index) => {
+        this.audio.tone(freq, 0.28, "sawtooth", 0.16, index * 0.16);
+      });
     }
 
     this.events.onGameOver?.({ outcome });

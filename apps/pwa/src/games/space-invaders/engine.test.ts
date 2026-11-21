@@ -8,6 +8,7 @@
  */
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { installFakeAudio, lastAudioContext } from "../shared/fakeAudio";
 import { fakeCanvas, listenerCount, resetHarness, step } from "../shared/testHarness";
 import { GAME_W } from "./constants";
 import { SpaceInvadersGame } from "./engine";
@@ -256,6 +257,18 @@ describe("space invaders engine", () => {
     muted.toggleMute();
     assert.deepEqual(heard, [true, false]);
     muted.destroy();
+  });
+
+  it("schedules its shooting sound", () => {
+    installFakeAudio();
+    game.start();
+    const context = lastAudioContext();
+    const before = context.oscillators.length;
+
+    game.setInput("fire", true);
+    step(3);
+
+    assert.ok(context.oscillators.length > before, "firing should make a sound");
   });
 
   it("stops listening to the window once destroyed", () => {

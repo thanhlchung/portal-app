@@ -20,8 +20,9 @@
 // returning user cannot be left on a shell that predates a screen's existence
 // (/play and /scores arrived with v3; the /play/<slug> hub with v4; Space
 // Invaders with v5; Tetris with v6; Connect 4 and match records with v7;
-// its difficulty picker with v8; Pac-Man with v9; game audio with v10).
-const VERSION = "v10";
+// its difficulty picker with v8; Pac-Man with v9; game audio with v10;
+// Connect 4's sound kit with v11).
+const VERSION = "v11";
 const SHELL_CACHE = `portal-shell-${VERSION}`;
 const ASSET_CACHE = `portal-assets-${VERSION}`;
 

@@ -7,6 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { installFakeAudio, lastAudioContext } from "../shared/fakeAudio";
 import { fakeCanvas, listenerCount, resetHarness, step } from "../shared/testHarness";
 import { TetrisGame } from "./engine";
 import { TYPES, type PieceType } from "./pieces";
@@ -250,6 +251,18 @@ describe("tetris engine", () => {
   it("ignores an unknown control name", () => {
     game.start();
     assert.doesNotThrow(() => game.setInput("teleport", true));
+  });
+
+  it("schedules its drop sound", () => {
+    installFakeAudio();
+    game.start();
+    const context = lastAudioContext();
+    const before = context.oscillators.length;
+
+    game.setInput("hard", true);
+    step(1);
+
+    assert.ok(context.oscillators.length > before, "a hard drop should make a sound");
   });
 
   it("stops listening to the window once destroyed", () => {

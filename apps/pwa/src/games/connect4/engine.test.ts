@@ -7,6 +7,7 @@
  */
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, it } from "node:test";
+import { installFakeAudio, lastAudioContext } from "../shared/fakeAudio";
 import { fakeCanvas, listenerCount, resetHarness, step } from "../shared/testHarness";
 import { BOARD_X, BOARD_Y, CELL, COLS, ROWS } from "./constants";
 import { Connect4Game } from "./engine";
@@ -27,6 +28,7 @@ interface Internals {
   setDifficulty(level: string): void;
   chooseAiColumn(): number;
   playHumanMove(col: number): void;
+  drop(col: number, row: number, player: 1 | 2): void;
   finish(outcome: "win" | "loss" | "draw"): void;
 }
 
@@ -224,6 +226,76 @@ describe("connect 4 engine", () => {
     game.resume();
     step(60);
     assert.ok(internals.board.flat().filter(Boolean).length > frozen);
+  });
+
+  it("gives each player its own drop sound", () => {
+    installFakeAudio();
+    game.start();
+    const context = lastAudioContext();
+    const internals = internalsOf(game);
+
+    internals.playHumanMove(3);
+    const playerTones = context.oscillators.map((oscillator) => oscillator.frequency.value);
+    assert.ok(playerTones.length > 0, "placing a disc should make a sound");
+
+    const beforeComputer = context.oscillators.length;
+    internals.drop(1, ROWS - 1, 2);
+    const computerTones = context.oscillators
+      .slice(beforeComputer)
+      .map((oscillator) => oscillator.frequency.value);
+
+    assert.ok(computerTones.length > 0, "the computer's disc should make a sound");
+    assert.notEqual(
+      playerTones[0],
+      computerTones[0],
+      "your disc and the computer's should be distinguishable by ear",
+    );
+  });
+
+  it("buzzes at a column that is already full", () => {
+    installFakeAudio();
+    game.start();
+    const context = lastAudioContext();
+    const internals = internalsOf(game);
+    for (let row = 0; row < ROWS; row += 1) {
+      const line = internals.board[row];
+      if (line) line[5] = 1;
+    }
+
+    const before = context.oscillators.length;
+    internals.playHumanMove(5);
+
+    assert.ok(context.oscillators.length > before, "a rejected column should buzz");
+  });
+
+  it("plays a fanfare when the match is won", () => {
+    installFakeAudio();
+    game.start();
+    const context = lastAudioContext();
+
+    const before = context.oscillators.length;
+    internalsOf(game).finish("win");
+
+    assert.ok(
+      context.oscillators.length - before >= 5,
+      "a win should be a flourish, not a single beep",
+    );
+  });
+
+  it("cues your turn audibly after the computer replies", () => {
+    installFakeAudio();
+    game.start();
+    game.setDifficulty("easy");
+    const context = lastAudioContext();
+
+    const point = pointFor(game, 3);
+    game.pointerAt(point.x, point.y);
+    step(70);
+
+    const frequencies = context.oscillators.map((oscillator) => oscillator.frequency.value);
+    // 660 then 880: the two-note "over to you" cue, played when the turn returns.
+    assert.ok(frequencies.includes(660), "expected the your-turn cue");
+    assert.ok(frequencies.includes(880), "expected the second note of the cue");
   });
 
   it("ignores an unknown control name", () => {
