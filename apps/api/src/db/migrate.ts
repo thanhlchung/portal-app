@@ -13,7 +13,7 @@ import { migrate as migrateNodePostgres } from "drizzle-orm/node-postgres/migrat
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 import "../env.js";
-import { closeDb, getDb } from "./index.js";
+import { closeDb, getDb, withDatabase } from "./index.js";
 import { directDatabaseUrl } from "../env.js";
 
 export const migrationsFolder = path.join(
@@ -24,13 +24,15 @@ export const migrationsFolder = path.join(
 export async function runMigrations(): Promise<void> {
   // Schema changes need a session, not a transaction-pooled connection.
   const direct = directDatabaseUrl();
-  if (direct) process.env.DATABASE_URL = direct;
 
+  if (direct) {
+    await withDatabase(direct, (db) => migrateNodePostgres(db as never, { migrationsFolder }));
+    return;
+  }
+
+  // No URL configured: migrate the embedded database instead.
   const db = await getDb();
-  // Only touch the PGlite migrator when it is actually the driver in use.
-  const migrate = process.env.DATABASE_URL
-    ? migrateNodePostgres
-    : (await import("drizzle-orm/pglite/migrator")).migrate;
+  const migrate = (await import("drizzle-orm/pglite/migrator")).migrate;
   await migrate(db as never, { migrationsFolder });
 }
 

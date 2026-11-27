@@ -73,6 +73,27 @@ export async function getDb(): Promise<Database> {
   return db;
 }
 
+/**
+ * Run a function against a short-lived connection to a specific URL.
+ *
+ * Schema migrations need the direct (unpooled) URL while the application wants
+ * the pooled one. An earlier version of this file swapped `process.env` around
+ * the migration call, which leaked: the pool created during migrations was
+ * cached and served every later request, so the app silently ran on the direct
+ * connection. Passing the URL explicitly keeps the two apart.
+ */
+export async function withDatabase<T>(
+  url: string,
+  fn: (db: Database) => Promise<T>,
+): Promise<T> {
+  const pool = new pg.Pool({ connectionString: url, ssl: sslFor(url), max: 2 });
+  try {
+    return await fn(drizzleNodePostgres(pool, { schema }) as unknown as Database);
+  } finally {
+    await pool.end();
+  }
+}
+
 export async function closeDb(): Promise<void> {
   await close?.();
   db = undefined;
