@@ -16,10 +16,8 @@
     "test": "pnpm -r test"
   },
   "devDependencies": {
-    "typescript": "~5.9.3"
-  },
-  "dependencies": {
     "@neon/config": "^1.14.8",
-    "@neon/env": "^2.1.11"
+    "@neon/env": "^2.1.11",
+    "typescript": "~5.9.3"
   }
 }

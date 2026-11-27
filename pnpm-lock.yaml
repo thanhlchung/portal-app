@@ -7,14 +7,13 @@ settings:
 importers:
 
   .:
-    dependencies:
+    devDependencies:
       '@neon/config':
         specifier: ^1.14.8
         version: 1.14.8
       '@neon/env':
         specifier: ^2.1.11
         version: 2.1.11
-    devDependencies:
       typescript:
         specifier: ~5.9.3
         version: 5.9.3
