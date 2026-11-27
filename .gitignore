@@ -6,3 +6,4 @@ dist/
 .pglite/
 *.log
 .DS_Store
+.neon

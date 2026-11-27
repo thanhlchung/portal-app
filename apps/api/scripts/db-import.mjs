@@ -19,7 +19,7 @@
  * Usage:
  *   DATABASE_URL=postgres://... node scripts/db-import.mjs dump.json
  */
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import pg from "pg";
 
 /**
@@ -38,10 +38,47 @@ function sslFor(url) {
   return /localhost|127\.0\.0\.1/.test(url) ? false : { rejectUnauthorized: false };
 }
 
-/** Parents before children. */
-const TABLES = ["user", "session", "account", "verification", "note"];
-/** Deletion order is the reverse. */
-const DELETE_ORDER = [...TABLES].reverse();
+/**
+ * Insertion order must satisfy foreign keys, so it is derived from the actual FK
+ * graph rather than hand-maintained — a hand-written list goes stale the moment
+ * someone adds a table with a reference.
+ */
+async function insertionOrder(client, tables) {
+  const fks = await client.query(
+    `select c.conrelid::regclass::text as child, c.confrelid::regclass::text as parent
+       from pg_constraint c
+       join pg_class t on t.oid = c.conrelid
+       join pg_namespace n on n.oid = t.relnamespace
+      where c.contype = 'f' and n.nspname = 'public'`,
+  );
+
+  const edges = fks.rows.map((r) => ({ child: r.child.replace(/^public\.|"/g, ""), parent: r.parent.replace(/^public\.|"/g, "") }));
+  const present = new Set(tables);
+  const deps = new Map(tables.map((t) => [t, new Set()]));
+  for (const { child, parent } of edges) {
+    if (present.has(child) && present.has(parent) && child !== parent) deps.get(child).add(parent);
+  }
+
+  const order = [];
+  const seen = new Set();
+  const visit = (table, stack = new Set()) => {
+    if (seen.has(table) || stack.has(table)) return;
+    stack.add(table);
+    for (const dep of deps.get(table) ?? []) visit(dep, stack);
+    stack.delete(table);
+    seen.add(table);
+    order.push(table);
+  };
+  for (const table of tables) visit(table);
+  return order;
+}
+
+async function applicationTables(client) {
+  const result = await client.query(
+    `select tablename from pg_tables where schemaname = 'public' order by tablename`,
+  );
+  return result.rows.map((r) => r.tablename);
+}
 
 const inPath = process.argv[2];
 if (!inPath) {
@@ -49,11 +86,31 @@ if (!inPath) {
   process.exit(1);
 }
 
-const url = process.env.DATABASE_URL;
-if (!url) {
-  console.error("DATABASE_URL is required");
-  process.exit(1);
+// Load .env / .env.local, searching upwards: tooling writes them at the repo
+// root while these scripts run from apps/api. The real environment still wins,
+// and the direct (unpooled) URL is preferred — dumps and imports are
+// session-level work and must not go through PgBouncer.
+{
+  const { dirname, join, resolve } = await import("node:path");
+  const existing = new Map(Object.entries(process.env));
+  const dirs = [];
+  let dir = resolve(process.cwd());
+  for (let depth = 0; depth < 4; depth++) {
+    dirs.unshift(dir);
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  for (const d of dirs) {
+    for (const name of [".env", ".env.local"]) {
+      try {
+        if (existsSync(join(d, name))) process.loadEnvFile(join(d, name));
+      } catch {}
+    }
+  }
+  for (const [k, v] of existing) if (v !== undefined) process.env[k] = v;
 }
+const databaseUrl = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
 
 const dump = JSON.parse(readFileSync(inPath, "utf8"));
 if (!dump.tables) {
@@ -62,16 +119,18 @@ if (!dump.tables) {
 }
 
 const client = new pg.Client({
-  connectionString: url,
-  ssl: sslFor(url),
+  connectionString: databaseUrl,
+  ssl: sslFor(databaseUrl),
   connectionTimeoutMillis: 20_000,
 });
 
 await client.connect();
 
+const TABLES = await insertionOrder(client, await applicationTables(client));
+const DELETE_ORDER = [...TABLES].reverse();
+
 // Fail before touching anything if the schema is missing.
-for (const table of TABLES) {
-  if (dump.tables[table] === undefined) continue;
+for (const table of Object.keys(dump.tables)) {
   const exists = await client.query(
     "select to_regclass($1) is not null as present",
     [`public."${table}"`],

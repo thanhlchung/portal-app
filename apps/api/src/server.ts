@@ -1,6 +1,10 @@
+// Must stay first: loads .env / .env.local for local development before any
+// other module reads configuration. No-op where the platform supplies env.
+import "./env.js";
 import { serve } from "@hono/node-server";
 import { app } from "./app.js";
 import { runMigrationsSafely } from "./db/migrate.js";
+import { databaseSummary } from "./env.js";
 
 const port = Number(process.env.PORT ?? 8787);
 const hostname = process.env.HOST ?? "0.0.0.0";
@@ -17,6 +21,9 @@ const server = serve({ fetch: app.fetch, port, hostname }, (info) => {
   console.log(
     `auth: ${process.env.RESEND_API_KEY ? "resend (https api)" : "console fallback — codes are logged, not emailed"}`,
   );
+  // Which database is this instance actually on? Boot logs are the cheapest way
+  // to prove a migration landed, and the hostname reveals pooled vs direct.
+  console.log(`db: ${databaseSummary()}`);
 });
 
 /**

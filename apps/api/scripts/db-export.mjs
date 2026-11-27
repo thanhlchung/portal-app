@@ -18,7 +18,7 @@
  * Usage:
  *   DATABASE_URL=postgres://... node scripts/db-export.mjs out.json
  */
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import pg from "pg";
 
 /**
@@ -37,8 +37,19 @@ function sslFor(url) {
   return /localhost|127\.0\.0\.1/.test(url) ? false : { rejectUnauthorized: false };
 }
 
-/** Parents before children, so an import in this order satisfies foreign keys. */
-const TABLES = ["user", "session", "account", "verification", "note"];
+/**
+ * Discovered, not hardcoded: a hardcoded list silently misses tables added after
+ * it was written, which is exactly how a "complete" backup loses the newest
+ * feature's data. Ordering comes from the foreign-key graph (see db-import.mjs).
+ */
+async function applicationTables(client) {
+  const result = await client.query(
+    `select tablename from pg_tables
+      where schemaname = 'public'
+      order by tablename`,
+  );
+  return result.rows.map((r) => r.tablename);
+}
 
 const outPath = process.argv[2];
 if (!outPath) {
@@ -46,15 +57,35 @@ if (!outPath) {
   process.exit(1);
 }
 
-const url = process.env.DATABASE_URL;
-if (!url) {
-  console.error("DATABASE_URL is required");
-  process.exit(1);
+// Load .env / .env.local, searching upwards: tooling writes them at the repo
+// root while these scripts run from apps/api. The real environment still wins,
+// and the direct (unpooled) URL is preferred — dumps and imports are
+// session-level work and must not go through PgBouncer.
+{
+  const { dirname, join, resolve } = await import("node:path");
+  const existing = new Map(Object.entries(process.env));
+  const dirs = [];
+  let dir = resolve(process.cwd());
+  for (let depth = 0; depth < 4; depth++) {
+    dirs.unshift(dir);
+    const parent = dirname(dir);
+    if (parent === dir) break;
+    dir = parent;
+  }
+  for (const d of dirs) {
+    for (const name of [".env", ".env.local"]) {
+      try {
+        if (existsSync(join(d, name))) process.loadEnvFile(join(d, name));
+      } catch {}
+    }
+  }
+  for (const [k, v] of existing) if (v !== undefined) process.env[k] = v;
 }
+const databaseUrl = process.env.DATABASE_URL_UNPOOLED ?? process.env.DATABASE_URL;
 
 const client = new pg.Client({
-  connectionString: url,
-  ssl: sslFor(url),
+  connectionString: databaseUrl,
+  ssl: sslFor(databaseUrl),
   connectionTimeoutMillis: 20_000,
 });
 
@@ -63,18 +94,11 @@ await client.connect();
 const serverVersion = (await client.query("show server_version")).rows[0].server_version;
 const databaseName = (await client.query("select current_database() as d")).rows[0].d;
 
+const TABLES = await applicationTables(client);
 const tables = {};
 const counts = {};
 
 for (const table of TABLES) {
-  const exists = await client.query(
-    "select to_regclass($1) is not null as present",
-    [`public."${table}"`],
-  );
-  if (!exists.rows[0].present) {
-    counts[table] = "absent";
-    continue;
-  }
   const result = await client.query(`select * from "${table}"`);
   tables[table] = result.rows;
   counts[table] = result.rows.length;
