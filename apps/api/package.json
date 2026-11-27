@@ -14,7 +14,9 @@
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
     "test": "tsx --test src/app.test.ts src/shares.test.ts",
-    "build": "tsc -p tsconfig.build.json"
+    "build": "tsc -p tsconfig.build.json",
+    "db:export": "node scripts/db-export.mjs",
+    "db:import": "node scripts/db-import.mjs"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.5.16",

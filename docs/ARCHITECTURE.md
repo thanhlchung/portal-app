@@ -300,7 +300,7 @@ These are the findings that changed decisions, not decoration. Each one is why s
 | --- | --- |
 | **Render blocks outbound SMTP**: port 25 for all services, and **465/587 as well on free instances**. ([docs](https://render.com/docs/free.md)) | No nodemailer. Email goes out over **Resend's HTTPS API**. An SMTP client would pass locally and fail in production — the worst kind of bug. |
 | **Free web services spin down after 15 min idle, and take about a minute to come back.** ([docs](https://render.com/docs/free.md)) | For a *native* app this would be fatal: the first request of a session would stall ~50s. For this PWA it is survivable — the shell is a free static site that never sleeps — but a **paid instance is the recommendation** the moment anyone real uses it. The sign-in request is the first API call a new user makes, which is exactly the wrong one to make cold. |
-| **Free Render Postgres expires 30 days after creation** (14-day grace, then deleted; no backups; one free database per workspace). ([docs](https://render.com/docs/free.md)) | Free tier is for prototypes only. `render.yaml` carries `plan: free` **with a comment saying so**, and the upgrade to `0.1c-256mb` ($6/mo) is a one-line change. |
+| **Free Render Postgres expires 30 days after creation** (14-day grace, then deleted; no backups; one free database per workspace). ([docs](https://render.com/docs/free.md)) | Free tier is for prototypes only. `render.yaml` carries `plan: free` **with a comment saying so**. Critically, **after expiry the database is inaccessible — the grace period exists only to upgrade**, so data must be exported before the expiry date. Moving to a *permanent* free Postgres (Neon) removes the treadmill; `pnpm --filter @portal/api db:export` / `db:import` do the migration. |
 | **`preDeployCommand` is paid-plan only.** ([blueprint spec](https://render.com/docs/blueprint-spec.md)) | Migrations could not assume a pre-deploy hook, so `RUN_MIGRATIONS_ON_BOOT=1` runs them at startup — idempotent, tolerant of concurrent instances, and correct on both tiers. The pre-deploy command is documented in `render.yaml` for when the plan is upgraded. |
 | **Static-site rewrites may target a full external URL.** ([docs](https://render.com/docs/redirects-rewrites.md)) | Enables the same-origin API, which is what keeps session cookies first-party. Flagged as a first-deploy verification step (§4) precisely because it is load-bearing. |
 | **iOS evicts script-writable storage after ~7 days of non-use** unless installed. | The local cache is an accelerator with a `buster` version, never the source of truth. All state lives in Postgres. |
@@ -443,6 +443,28 @@ Deployed 2026-11-18: static site `portal-pwa.onrender.com`, API
    offering installation. The body was valid JSON, so nothing local could catch
    it. Fixed with a `Content-Type: application/manifest+json` header rule; the
    fix is now in `render.yaml`.
+
+### Leaving the platform's free database without losing data
+
+Free Render Postgres expires 30 days after creation, offers **no backups**, and only
+**one free database may exist per workspace** — so a "restore into a new trial database"
+cannot work side by side, and repeating it monthly is a treadmill.
+
+What is possible, established by testing rather than assumption:
+
+| Question | Answer |
+| --- | --- |
+| Managed backup/export on free? | **No.** `POST /v1/postgres/{id}/export` → `400 {"message":"database is a free tier database"}` |
+| External client connection? | **Yes, if allowlisted.** `ipAllowList: []` means internal-only, but the field is **writable on the free plan** via `PATCH /v1/postgres/{id}` with `[{"cidrBlock":"x.x.x.x/32","description":"…"}]`. Verified: connected over the external URL, read every table, then reverted to `[]` and confirmed the door was shut again |
+| Is `pg_dump` needed? | **No.** For portal-sized data, a JSON dump of the tables is smaller and simpler, and the schema is reproducible from the committed migrations |
+| Can it be restored later? | Only **before** expiry. The 14-day grace is for upgrading, not reading |
+
+So the migration is: temporarily allowlist the client IP → `db:export` → revert → point
+`DATABASE_URL` at a permanent database → let boot migrations build the schema → `db:import`.
+Import into the same database as a round-trip test *first*: it runs in one transaction,
+deletes and re-inserts, and verifies row counts, which proves the import path before it
+matters. Keeping `BETTER_AUTH_SECRET` unchanged means imported `session` rows stay valid, so
+users are not signed out by the move.
 
 ### The OOM kill, and what actually caused it
 
