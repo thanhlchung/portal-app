@@ -501,10 +501,13 @@ before the container limit kills the process.
 ### Email delivery, wired and verified
 
 `RESEND_API_KEY` and `MAIL_FROM` are set on the service, and `GET /api/config`
-reports `{"mailDelivery":"resend"}`. A sign-in code was sent in **561 ms** — a
-real HTTPS round trip — with no console fallback, and arrived in the inbox. The
+reports `{"mailDelivery":"resend"}`. The sender started on Resend's shared test
+address and now sends from `login@tempgps.com` on a domain verified in Resend
+(SPF/DKIM/DMARC at Amazon Route 53), so arbitrary recipients receive codes. The
 code is in the **subject line** (`Your sign-in code: 123456`) so it is readable
-from a notification without opening the message.
+from a notification without opening the message. Delivery is confirmed from the
+outside by `GET /api/config` → `lastDelivery: { ok: true }`; the client reads
+that same outcome and refuses to claim an email was sent when it wasn't.
 
 The client reads that same `/api/config` flag, so a deployment without email
 credentials now says *"the code is in the server log"* instead of falsely
@@ -528,9 +531,9 @@ claiming an email was sent. That defect only surfaced by using the app.
   on a 0.1-CPU-class device is unmeasured.
 - **Leaderboard trust.** A score is whatever the client says it is, bounded by
   validation only, as described in §6. Nobody has tried to game it.
-- **Delivery to arbitrary addresses.** Real email is wired and verified (see
-  below), but through Resend's shared test sender `onboarding@resend.dev`, which
-  only delivers to the address that owns the Resend account. Sending to real
-  users requires verifying a domain (SPF/DKIM/DMARC).
+- **Recipient inbox placement.** A verified domain now permits sending to any
+  address, and Resend accepts the send (`lastDelivery.ok: true`), but a young
+  domain on shared sending infrastructure can still be filed as spam by Gmail
+  or Outlook. Inbox placement for arbitrary recipients has not been measured.
 - **iOS specifics**: home-screen install, standalone chrome, storage eviction,
   and how the code-bearing subject line renders in the Mail app.
