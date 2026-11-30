@@ -24,8 +24,9 @@
 // Connect 4's sound kit with v11; the two top menus, log out on every screen
 // and the collage maker with v12; the colour picker's fit-to-frame layout and an
 // error surface inside the collage document with v13; the colour dialog's closed
-// state, which it had stopped rendering, with v14).
-const VERSION = "v14";
+// state, which it had stopped rendering, with v14; the sample panel as the full
+// allocated estate, so zoom can fill the dialog, with v15).
+const VERSION = "v15";
 const SHELL_CACHE = `portal-shell-${VERSION}`;
 const ASSET_CACHE = `portal-assets-${VERSION}`;
 

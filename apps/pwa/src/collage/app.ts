@@ -1306,6 +1306,9 @@ const sampleView = {
 
 const MAX_MAGNIFICATION = 24;
 
+/** `dialog_colour_picker.xml`: the sample panel is `match_parent` x 190dp. */
+const SAMPLE_PANEL_HEIGHT = 190;
+
 function sampleViewSize(): { width: number; height: number } {
   const rect = colourSampleCanvas.getBoundingClientRect();
   return { width: rect.width, height: rect.height };
@@ -1345,7 +1348,13 @@ function clampSampleOffsets(): void {
 function sampleHeightBudget(): number {
   const panel = colourSampleCanvas.parentElement;
   const style = getComputedStyle(colourDialog);
-  let used = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+  // Padding *and* border: 1px top and bottom is all it takes to make the dialog one pixel taller
+  // than the frame, which turns a fitting dialog into a scrolling one.
+  let used =
+    Number.parseFloat(style.paddingTop) +
+    Number.parseFloat(style.paddingBottom) +
+    Number.parseFloat(style.borderTopWidth) +
+    Number.parseFloat(style.borderBottomWidth);
   for (const child of Array.from(colourDialog.children)) {
     if (child === panel) continue;
     const childStyle = getComputedStyle(child);
@@ -1355,7 +1364,8 @@ function sampleHeightBudget(): number {
       Number.parseFloat(childStyle.marginBottom);
   }
   // The same cap the stylesheet applies; floored so a tiny window still gets a usable picker.
-  const frame = Math.max(360, globalThis.innerHeight - 24);
+  // Two pixels of slack under the CSS cap (`100vh - 24px`), for sub-pixel rounding.
+  const frame = Math.max(360, globalThis.innerHeight - 26);
   // `getComputedStyle().margin*` is "auto" or "" in some states; a NaN here would propagate into
   // `panel.style.width = "NaNpx"`, which the browser ignores silently.
   const budget = frame - used;
@@ -1363,24 +1373,19 @@ function sampleHeightBudget(): number {
 }
 
 function layoutSampleView(): void {
-  const snapshotForAspect = sampleView.snapshot;
   const panel = colourSampleCanvas.parentElement;
-  if (snapshotForAspect !== null && panel !== null) {
-    // Size the panel to the collage's own shape, so the preview is the collage and nothing else —
-    // a fixed-height panel letterboxed a square collage with bands either side.
+  if (panel !== null) {
+    // The panel is the **allocated estate**, exactly as `dialog_colour_picker.xml` declares it:
+    // `match_parent` wide by 190dp tall. The collage is fitted *inside* that box and can be zoomed
+    // up to fill it (24x the fit, as `ColourSampleView.MAX_MAGNIFICATION` sets), so a tall collage
+    // shows bands at 1x and covers the panel once pinched — the app's behaviour.
     //
-    // The panel now has to *fit* as well as match, which means capping the height at 300px and, on
-    // a short viewport, narrowing the panel too: shrinking only the height would letterbox the
-    // collage inside it, which is exactly what `previewShowsOnlyCollage` in autotest.ts exists to
-    // catch. The wheel is a full-width child, so its width is the dialog's content width.
-    const aspect = snapshotForAspect.height / snapshotForAspect.width;
-    const contentWidth = colourWheelCanvas.clientWidth || panel.clientWidth;
-    if (contentWidth > 0) {
-      const height = Math.max(88, Math.min(300, contentWidth * aspect, sampleHeightBudget()));
-      const width = Math.min(contentWidth, Math.round(height / aspect));
-      panel.style.width = `${Math.round(width)}px`;
-      panel.style.height = `${Math.round(height)}px`;
-    }
+    // An earlier version shrink-wrapped the panel to the collage's own aspect ratio, which looked
+    // tidy and was wrong: it capped the preview at the collage's size, so zooming had less estate
+    // to fill than the dialog could offer. The only thing the height still gives way to is the
+    // frame, on a short viewport.
+    panel.style.width = '100%';
+    panel.style.height = `${Math.max(88, Math.min(SAMPLE_PANEL_HEIGHT, sampleHeightBudget()))}px`;
   }
   const { width, height } = sampleViewSize();
   const dpr = Math.max(1, Math.min(3, globalThis.devicePixelRatio ?? 1));

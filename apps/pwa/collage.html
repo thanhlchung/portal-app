@@ -747,15 +747,15 @@
         color: var(--text-secondary);
       }
       .collage-sample {
-        /* `layoutSampleView()` sets both dimensions from the collage's own aspect ratio, and gives
-           way on a short viewport by narrowing as well as shortening — so the preview stays the
-           collage and nothing else. Sizing is done in JS (it needs the collage's aspect ratio and
-           the space left over), so this row must not also be shrunk by flex: a box that shrinks
-           after the canvas was measured draws a stretched snapshot. `align-self: center` centres
-           it when the dialog is wider than the collage's shape allows. */
+        /* The allocated estate, as `ColourSampleView` gets it from dialog_colour_picker.xml: full
+           width, 190px tall. The collage is fitted inside and can be zoomed to fill it, so a tall
+           collage shows bands at 1x and covers the box once pinched — the app's behaviour, not a
+           shrink-wrapped preview.
+           `layoutSampleView()` only ever *shortens* this, to keep the dialog inside the frame on a
+           short viewport; flex must not resize it after the canvas was measured, or the snapshot
+           draws stretched. */
         width: 100%;
         height: 190px;
-        align-self: center;
         flex: 0 0 auto;
         min-height: 88px;
         border-radius: 12px;

@@ -359,10 +359,21 @@ and a snapshot of the collage to sample colours from) is taller than a phone's v
 the portal's header is accounted for, so Android's equivalent simply scrolls. In the frame there
 is nowhere to scroll to without losing the buttons, so the dialog is a flex column instead: it
 never exceeds the frame, everything above the sample is fixed, the sample is the only row that
-gives way — narrowing as well as shortening, so the preview still shows the collage and nothing
-else — and the Cancel / OK row never shrinks. `100vh` inside the frame is the *iframe's* height,
-not the screen's, which is why the fix had to be measured on a device-sized viewport rather than
-reasoned about: the report came from a real phone where the buttons sat below the fold.
+gives way, and the Cancel / OK row never shrinks. `100vh` inside the frame is the *iframe's*
+height, not the screen's, which is why the fix had to be measured on a device-sized viewport rather
+than reasoned about: the report came from a real phone where the buttons sat below the fold.
+
+**The sample panel is the allocated estate, not a shrink-wrapped preview.** An earlier version sized
+the panel to the collage's own aspect ratio, so the preview showed the collage and nothing else. It
+looked tidy and was wrong: it capped the preview at the collage's size, so zooming had less estate
+to fill than the dialog could offer. `dialog_colour_picker.xml` gives the `ColourSampleView`
+`match_parent` width and a fixed 190dp height, and `ColourSampleView` fits the image inside that box
+(`minScale = min(w/iw, h/ih)`) with a reach of `minScale × MAX_MAGNIFICATION` (24×) — so a tall
+collage shows bands at 1× and covers the whole panel once pinched. The port now does the same: the
+panel spans the dialog's content width at 190px (shortened only to keep the frame's height), the
+collage is fitted inside it, and 24× is enough to fill it on both axes. `colourtest` asserts all
+three — `panelFillsContentWidth`, `fittedOnOpen`, `zoomFillsPanel` — because "the panel is only as
+big as the collage" is a layout bug that looks like a design choice.
 
 **The closed dialog that rendered anyway.** The real cause of both phone reports was one stylesheet
 line of mine, not the canvas, the gesture machine or the frame. Making the picker fit meant

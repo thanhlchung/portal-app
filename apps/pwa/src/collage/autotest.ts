@@ -1236,9 +1236,7 @@ export async function runTextTest(cm: Record<string, unknown>): Promise<void> {
       out.afterNoneDisabled === true &&
       out.afterNoneDimmed === true &&
       out.fiftyPercentLabel === '50%' &&
-      out.hiddenBeforeOpen === true &&
       out.dialogClosedOnOk === true &&
-      out.hiddenAfterOk === true &&
       out.createdText === 'Text' &&
       out.createdColourOpaque === true &&
       out.createdBackgroundAlpha === 127 &&
@@ -1742,12 +1740,27 @@ export async function runColourTest(cm: Record<string, unknown>): Promise<void> 
     const viewState = (cm as unknown as {
       sampleViewState(): { snapshotWidth: number; snapshotHeight: number; viewWidth: number; viewHeight: number };
     }).sampleViewState();
-    const collageAspect = viewState.snapshotHeight / viewState.snapshotWidth;
-    const panelAspect = viewState.viewHeight / viewState.viewWidth;
-    out.collageAspect = Number(collageAspect.toFixed(3));
-    out.panelAspect = Number(panelAspect.toFixed(3));
-    // 0.02 allows for the panel's height being rounded to whole pixels.
-    out.previewShowsOnlyCollage = Math.abs(panelAspect - collageAspect) < 0.02;
+    // The sample panel is the *allocated estate* (`match_parent` x 190dp in
+    // dialog_colour_picker.xml), not a shrink-wrapped copy of the collage's shape: the collage is
+    // fitted inside it and can be zoomed to fill it. Three things therefore have to hold.
+    const panelElement = sampleCanvas.parentElement as HTMLElement;
+    const contentWidth = wheelRect.width > 0 ? wheelRect.width : panelElement.clientWidth;
+    out.panelWidth = Math.round(viewState.viewWidth);
+    out.contentWidth = Math.round(contentWidth);
+    //  1. it spans the dialog's content width, so the estate is fully available;
+    out.panelFillsContentWidth = Math.abs(viewState.viewWidth - contentWidth) <= 1;
+    //  2. at rest it is *fitted* (contain), so the whole collage is visible — bands and all;
+    const fitScale = Math.min(
+      viewState.viewWidth / viewState.snapshotWidth,
+      viewState.viewHeight / viewState.snapshotHeight,
+    );
+    out.fittedOnOpen = Math.abs(viewState.scale - fitScale) / fitScale < 0.01;
+    //  3. at maximum magnification it covers the panel on both axes, which is what "zoom can fill
+    //     the allocated estate" means — the app's reach, `minScale * MAX_MAGNIFICATION`.
+    const maxScale = fitScale * 24;
+    out.zoomFillsPanel =
+      viewState.snapshotWidth * maxScale >= viewState.viewWidth - 1 &&
+      viewState.snapshotHeight * maxScale >= viewState.viewHeight - 1;
 
     $<HTMLButtonElement>('colourOk').click();
     out.dialogClosedOnOk = !dialog.open;
@@ -1774,8 +1787,12 @@ export async function runColourTest(cm: Record<string, unknown>): Promise<void> 
       out.afterSquareFull === '#FF0000' &&
       out.afterHue120 === '#00FF00' &&
       out.afterCollageSample === '#C8CCD4' &&
-      out.previewShowsOnlyCollage === true &&
+      out.panelFillsContentWidth === true &&
+      out.fittedOnOpen === true &&
+      out.zoomFillsPanel === true &&
+      out.hiddenBeforeOpen === true &&
       out.dialogClosedOnOk === true &&
+      out.hiddenAfterOk === true &&
       out.textDialogStillOpen === true &&
       out.backgroundOpacity === '100%' &&
       out.backgroundSliderEnabled === true &&
