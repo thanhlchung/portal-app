@@ -374,7 +374,15 @@ Two things about it are worth keeping:
    appeared* — and one did. Counting is the assertion that would have caught it, which is the
    same lesson §5.4 of the port report records three times over: a check that observes the wrong
    quantity agrees with a broken feature. The download count is now measured directly, from the
-   browser's own `Page.downloadWillBegin` events, and it read **2 before the fix and 1 after**.
+   browser's own `Page.downloadWillBegin` events, and it read **2 before the fix and 1 after** —
+   and one for two clicks issued in the same task, which is what the flag buys.
+
+   One operational footnote, because it costs an hour if you misread it: the *first* measurement
+   after the fix was deployed still read 2. The deploy was live and the new chunk was on the CDN
+   (byte-identical, md5-compared), but `collage.html` is served with `s-maxage=300`, so the edge
+   could still hand out the **previous** document — and therefore the previous content-hashed
+   chunk — for up to five minutes. Re-running minutes later read 1. A "deployed but nothing
+   changed" report is a cache question first and a code question second.
 
 ## 8. Platform constraints that shaped this design
 
