@@ -21,12 +21,16 @@
 // (/play and /scores arrived with v3; the /play/<slug> hub with v4; Space
 // Invaders with v5; Tetris with v6; Connect 4 and match records with v7;
 // its difficulty picker with v8; Pac-Man with v9; game audio with v10;
-// Connect 4's sound kit with v11).
-const VERSION = "v11";
+// Connect 4's sound kit with v11; the two top menus, log out on every screen
+// and the collage maker with v12).
+const VERSION = "v12";
 const SHELL_CACHE = `portal-shell-${VERSION}`;
 const ASSET_CACHE = `portal-assets-${VERSION}`;
 
-const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icons/icon.svg"];
+// `/collage.html` is a second document (the Collage maker, embedded by
+// /utilities/collage), so it is cached by name: a navigation to it must never be
+// answered with the portal shell, which would render the portal inside the frame.
+const SHELL = ["/", "/index.html", "/collage.html", "/manifest.webmanifest", "/icons/icon.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -72,7 +76,14 @@ self.addEventListener("fetch", (event) => {
         })
         .catch(async () => {
           const cache = await caches.open(SHELL_CACHE);
-          return (await cache.match("/index.html")) ?? Response.error();
+          // Serve the same document offline when it is one we hold (the collage
+          // maker); otherwise the portal shell, which is what client-side routes
+          // resolve against.
+          return (
+            (await cache.match(url.pathname)) ??
+            (await cache.match("/index.html")) ??
+            Response.error()
+          );
         }),
     );
     return;

@@ -19,5 +19,16 @@ export default defineConfig({
   build: {
     target: "es2022",
     sourcemap: true,
+    rollupOptions: {
+      // Two documents, not one: `index.html` is the portal shell and
+      // `collage.html` is the Collage Maker, which the portal embeds in an
+      // iframe at /utilities/collage. It stays a separate document because its
+      // stylesheet owns `html`/`body`/`header`/`footer`/`dialog` and it needs
+      // `touch-action: none` on the document — see src/collage/app.ts.
+      input: {
+        main: "index.html",
+        collage: "collage.html",
+      },
+    },
   },
 });

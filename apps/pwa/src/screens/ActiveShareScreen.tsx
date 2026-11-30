@@ -1,6 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { lazy, Suspense, useEffect, useState } from "react";
-import { AppHeader } from "../components/AppHeader";
 import { ApiError } from "../lib/api";
 import { useServerNow } from "../lib/clock";
 import {
@@ -297,33 +296,27 @@ export default function ActiveShareScreen({ shareId }: { shareId: string }) {
 
   if (shareQuery.isPending) {
     return (
-      <div className="app">
-        <AppHeader active="share" />
-        <main className="screen">
-          <div className="skeleton-stack" aria-hidden="true">
-            <div className="skeleton skeleton-title" />
-            <div className="skeleton skeleton-row" />
-            <div className="skeleton skeleton-row" />
-          </div>
-        </main>
-      </div>
+      <main className="screen">
+        <div className="skeleton-stack" aria-hidden="true">
+          <div className="skeleton skeleton-title" />
+          <div className="skeleton skeleton-row" />
+          <div className="skeleton skeleton-row" />
+        </div>
+      </main>
     );
   }
 
   if (shareQuery.isError || !share) {
     return (
-      <div className="app">
-        <AppHeader active="share" />
-        <main className="screen">
-          <div className="empty">
-            <p className="empty-title">This share isn&apos;t available</p>
-            <p className="empty-sub">{shareErrorMessage(shareQuery.error)}</p>
-            <a className="button button--compact" {...linkProps("/share")}>
-              Back to shares
-            </a>
-          </div>
-        </main>
-      </div>
+      <main className="screen">
+        <div className="empty">
+          <p className="empty-title">This share isn&apos;t available</p>
+          <p className="empty-sub">{shareErrorMessage(shareQuery.error)}</p>
+          <a className="button button--compact" {...linkProps("/share")}>
+            Back to shares
+          </a>
+        </div>
+      </main>
     );
   }
 
@@ -339,9 +332,7 @@ export default function ActiveShareScreen({ shareId }: { shareId: string }) {
   const permissionHelp = permissionProblem ? PERMISSION_HELP[permissionProblem] : null;
 
   return (
-    <div className="app">
-      <AppHeader active="share" />
-
+    <>
       {!online ? (
         <div className="status-bar" role="status">
           Offline — your location isn&apos;t updating.
@@ -637,8 +628,8 @@ export default function ActiveShareScreen({ shareId }: { shareId: string }) {
             </div>
           </>
         )}
-      </main>
-    </div>
+    </main>
+    </>
   );
 }
 

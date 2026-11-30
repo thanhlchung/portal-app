@@ -1,8 +1,10 @@
 import { Suspense } from "react";
+import { AppShell } from "./components/AppShell";
 import { DEFAULT_GAME, findGame, type GameMeta } from "./games/registry";
 import { authClient } from "./lib/auth-client";
 import { matchPath, usePath } from "./lib/router";
 import ActiveShareScreen from "./screens/ActiveShareScreen";
+import CollageScreen from "./screens/CollageScreen";
 import GameScoresScreen from "./screens/GameScoresScreen";
 import GamesLauncher, { RedirectTo } from "./screens/GamesLauncher";
 import JoinShareScreen from "./screens/JoinShareScreen";
@@ -17,15 +19,26 @@ import SignInScreen from "./screens/SignInScreen";
  * here rather than in each screen — a new route cannot accidentally ship
  * unauthenticated, matching how the API's own middleware works.
  *
- *   /                       notes
- *   /share                  live shares hub
+ *   /                       notes                    (Utilities)
+ *   /utilities/collage      collage maker            (Utilities)
+ *   /share                  live shares hub          (Utilities)
  *   /share/new              start a share
  *   /share/<id>             one share (active or ended)
  *   /join/<token>           single-use invite link
- *   /play                   games hub
+ *   /play                   games hub                (Games)
  *   /play/<slug>            that game
  *   /play/<slug>/scores     that game's board
  *   /scores                 legacy → default game's board
+ *
+ * Two rules hold the navigation together:
+ *
+ * 1. **Every signed-in screen is inside `AppShell`**, which renders the two top
+ *    menus and the log-out button. A screen therefore renders its own
+ *    `<main className="screen">` and nothing above it; a route that forgets the
+ *    shell would visibly lose the menus, so there is nowhere to put one.
+ * 2. **The menu contents live in `TopNav.tsx`** (`UTILITY_ITEMS`, `gameMenuItems`),
+ *    not here: Games lists every registry entry, Utilities lists notes, live
+ *    share and the collage maker.
  *
  * Unknown *games* are reported as such; unknown other paths fall back to notes,
  * so an old bookmark or a stale link still lands somewhere useful.
@@ -38,8 +51,7 @@ export default function App() {
   // never appears to flash or stall while the session is confirmed.
   if (isPending) {
     return (
-      <div className="app">
-        <Header />
+      <AppShell>
         <main className="screen">
           <div className="skeleton-stack" aria-hidden="true">
             <div className="skeleton skeleton-title" />
@@ -47,42 +59,99 @@ export default function App() {
             <div className="skeleton skeleton-row" />
           </div>
         </main>
-      </div>
+      </AppShell>
     );
   }
 
+  // Sign-in is the one screen with no nav: there is no session to leave, and a
+  // menu that navigates to a gate is a dead end. It keeps its own bare header.
   if (!session) return <SignInScreen />;
 
   // The invite link must be readable before and after sign-in: while signed
   // out, the sign-in screen renders and this path is preserved.
   const joinMatch = matchPath("/join/:token", path);
-  if (joinMatch?.token) return <JoinShareScreen token={joinMatch.token} />;
+  if (joinMatch?.token) {
+    return (
+      <AppShell>
+        <JoinShareScreen token={joinMatch.token} />
+      </AppShell>
+    );
+  }
 
   // `/share/new` is checked before `/share/:id`, which would otherwise match it.
-  if (path === "/share") return <ShareHubScreen user={session.user} />;
-  if (path === "/share/new") return <NewShareScreen />;
+  if (path === "/share") {
+    return (
+      <AppShell>
+        <ShareHubScreen user={session.user} />
+      </AppShell>
+    );
+  }
+  if (path === "/share/new") {
+    return (
+      <AppShell>
+        <NewShareScreen />
+      </AppShell>
+    );
+  }
   const shareMatch = matchPath("/share/:id", path);
-  if (shareMatch?.id) return <ActiveShareScreen shareId={shareMatch.id} />;
+  if (shareMatch?.id) {
+    return (
+      <AppShell>
+        <ActiveShareScreen shareId={shareMatch.id} />
+      </AppShell>
+    );
+  }
+
+  if (path === "/utilities/collage") {
+    return (
+      <AppShell>
+        <CollageScreen />
+      </AppShell>
+    );
+  }
 
   // Checked before /play/:slug: both match `/play/x/scores`, but only this one
   // is the correct reading of it.
   const boardMatch = matchPath("/play/:slug/scores", path);
   if (boardMatch?.slug) {
     const game = findGame(boardMatch.slug);
-    return game ? <GameScoresScreen game={game} /> : <NotFoundScreen slug={boardMatch.slug} />;
+    return (
+      <AppShell>
+        {game ? <GameScoresScreen game={game} /> : <NotFoundScreen slug={boardMatch.slug} />}
+      </AppShell>
+    );
   }
 
   const playMatch = matchPath("/play/:slug", path);
   if (playMatch?.slug) {
     const game = findGame(playMatch.slug);
-    if (!game) return <NotFoundScreen slug={playMatch.slug} />;
-    return <GameRoute game={game} user={session.user} />;
+    return (
+      <AppShell>
+        {game ? <GameRoute game={game} user={session.user} /> : <NotFoundScreen slug={playMatch.slug} />}
+      </AppShell>
+    );
   }
 
-  if (path === "/play") return <GamesLauncher />;
-  if (path === "/scores") return <RedirectTo to={`/play/${DEFAULT_GAME}/scores`} />;
+  if (path === "/play") {
+    return (
+      <AppShell>
+        <GamesLauncher />
+      </AppShell>
+    );
+  }
+  if (path === "/scores") {
+    return (
+      <AppShell>
+        <RedirectTo to={`/play/${DEFAULT_GAME}/scores`} />
+      </AppShell>
+    );
+  }
 
-  return <NotesScreen user={session.user} />;
+  return (
+    <AppShell>
+      <NotesScreen user={session.user} />
+    </AppShell>
+  );
 }
 
 /** Each game is a lazy chunk; keep the wait dark rather than showing a form. */
@@ -91,7 +160,7 @@ function GameRoute({ game, user }: { game: GameMeta; user: { id: string; email: 
   return (
     <Suspense
       fallback={
-        <div className="play">
+        <div className="play play--pending">
           <div className="play-loading" role="status">
             Loading {game.title}…
           </div>
@@ -100,16 +169,5 @@ function GameRoute({ game, user }: { game: GameMeta; user: { id: string; email: 
     >
       <Game user={user} game={game} />
     </Suspense>
-  );
-}
-
-function Header() {
-  return (
-    <header className="app-header">
-      <div className="brand">
-        <span className="brand-mark" aria-hidden="true" />
-        <span className="brand-name">Portal</span>
-      </div>
-    </header>
   );
 }

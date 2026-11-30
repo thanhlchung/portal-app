@@ -56,41 +56,28 @@ export default function GameScoresScreen({ game }: { game: GameMeta }) {
   const versus = game.kind === "versus";
 
   return (
-    <div className="app">
-      <header className="app-header">
-        <a className="brand brand--link" {...linkProps("/")}>
-          <span className="brand-mark" aria-hidden="true" />
-          <span className="brand-name">Portal</span>
-        </a>
-        <div className="header-actions">
-          <a className="link-button link-button--muted" {...linkProps("/play")}>
-            Games
-          </a>
-          <a className="link-button link-button--muted" {...linkProps("/share")}>
-            Share
-          </a>
-          <button
-            className="link-button link-button--muted"
-            type="button"
-            onClick={() => void boardQuery.refetch()}
-            disabled={boardQuery.isFetching}
-          >
-            {boardQuery.isFetching ? "Refreshing…" : "Refresh"}
-          </button>
-          <a
-            className="button button--compact button--primary"
-            {...linkProps(`/play/${game.slug}`)}
-          >
-            Play
-          </a>
-        </div>
-      </header>
+    <main className="screen">
+      <div className="screen-head">
+        <h1 className="screen-title">{versus ? "Match records" : "High scores"}</h1>
+        <span className="screen-meta">{game.title}</span>
+      </div>
 
-      <main className="screen">
-        <div className="screen-head">
-          <h1 className="screen-title">{versus ? "Match records" : "High scores"}</h1>
-          <span className="screen-meta">{game.title}</span>
-        </div>
+      {/* The board's two actions live with the board now that the header is the
+          portal's shared nav: a Play button belongs next to the scores it
+          leaves, and Refresh next to the list it reloads. */}
+      <div className="screen-actions">
+        <a className="button button--compact button--primary" {...linkProps(`/play/${game.slug}`)}>
+          Play
+        </a>
+        <button
+          className="link-button link-button--muted"
+          type="button"
+          onClick={() => void boardQuery.refetch()}
+          disabled={boardQuery.isFetching}
+        >
+          {boardQuery.isFetching ? "Refreshing…" : "Refresh"}
+        </button>
+      </div>
 
         {boardQuery.isPending ? (
           <div className="skeleton-stack" aria-hidden="true">
@@ -125,7 +112,6 @@ export default function GameScoresScreen({ game }: { game: GameMeta }) {
           <ScoresBoard game={game} scores={scores} you={board?.kind === "score" ? board.you : null} />
         )}
       </main>
-    </div>
   );
 }
 

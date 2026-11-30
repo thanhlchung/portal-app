@@ -128,6 +128,175 @@ body {
   letter-spacing: -0.01em;
 }
 
+/* ---------- header: the two top menus + log out ---------- */
+
+/*
+ * Every signed-in screen renders this bar (components/AppShell.tsx), so the
+ * menus and the way out are never scrolled away or missing on one screen.
+ *
+ * `--topnav-h` is the height of this bar including the notch inset. The arcade
+ * shell is `position: fixed` and full-bleed, so it offsets by this value rather
+ * than drawing over the menus. TopNav measures the bar and rewrites the variable
+ * on mount and on resize; the fallback below is the same arithmetic, so the
+ * playfield is right even for the frame before the measurement lands.
+ */
+:root {
+  --topnav-h: calc(env(safe-area-inset-top, 0px) + 48px);
+}
+
+.app-header--nav {
+  justify-content: flex-start;
+  gap: 6px;
+  padding-inline: 12px;
+  padding-block: calc(env(safe-area-inset-top, 0px) + 4px) 4px;
+}
+
+.top-nav {
+  display: flex;
+  align-items: center;
+  margin-left: 4px;
+  min-width: 0;
+}
+
+.top-menu {
+  position: relative;
+}
+
+.top-menu-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: 10px 8px;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 550;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color 0.15s var(--ease), background 0.15s var(--ease);
+}
+
+.top-menu-button:hover,
+.top-menu-button:focus-visible {
+  color: var(--text);
+  background: var(--bg-sunken);
+}
+
+.top-menu-button.is-active,
+.top-menu.is-open .top-menu-button {
+  color: var(--text);
+}
+
+.top-menu-chevron {
+  opacity: 0.65;
+  transition: transform 0.18s var(--ease);
+}
+
+.top-menu.is-open .top-menu-chevron {
+  transform: rotate(180deg);
+}
+
+/*
+ * A sheet, not a box anchored to its button: on a 360px phone the buttons sit
+ * near the right edge, and an anchored 232px panel would either overflow the
+ * viewport or be clipped by it.
+ */
+.top-menu-panel {
+  position: fixed;
+  top: var(--topnav-h);
+  left: 8px;
+  right: 8px;
+  max-width: 360px;
+  max-height: min(62dvh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  border-radius: var(--radius-md);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+  animation: top-menu-in 0.14s var(--ease);
+}
+
+@keyframes top-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .top-menu-panel {
+    animation: none;
+  }
+
+  .top-menu-chevron {
+    transition: none;
+  }
+}
+
+.top-menu-item {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  color: inherit;
+  text-decoration: none;
+}
+
+.top-menu-item:hover,
+.top-menu-item:focus-visible {
+  background: var(--bg-sunken);
+}
+
+.top-menu-item-label {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.top-menu-item-hint {
+  font-size: 12.5px;
+  line-height: 1.35;
+  color: var(--text-muted);
+}
+
+.top-nav-signout {
+  appearance: none;
+  border: 0;
+  background: none;
+  margin-left: auto;
+  padding: 10px 8px;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  color: var(--text-muted);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: color 0.15s var(--ease), background 0.15s var(--ease);
+}
+
+.top-nav-signout:hover,
+.top-nav-signout:focus-visible {
+  color: var(--text);
+  background: var(--bg-sunken);
+}
+
+/* Below 360px the wordmark is the first thing to go: the menus matter more. */
+@media (max-width: 359px) {
+  .app-header--nav .brand-name {
+    display: none;
+  }
+}
+
 /* ---------- layout ---------- */
 
 .screen {
@@ -144,6 +313,39 @@ body {
 .screen--center {
   justify-content: center;
   padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 24px);
+}
+
+/* A screen's own actions, now that the header belongs to the whole portal. */
+.screen-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+/* ---------- collage maker (an embedded document) ---------- */
+
+/*
+ * The collage maker is its own document (see screens/CollageScreen.tsx). It
+ * pads for its own safe areas and draws edge to edge, so the portal gives it
+ * the frame and nothing else — no margin, no scroll container. The dark
+ * background matches the app's canvas colour, so a slow first paint is not a
+ * white flash.
+ */
+.collage-screen {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  background: #0e1016;
+}
+
+.collage-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: block;
+  border: 0;
+  background: #0e1016;
 }
 
 .screen-head {
@@ -679,7 +881,13 @@ body {
 
 .play {
   position: fixed;
-  inset: 0;
+  /* Below the always-on top menus rather than behind them: the playfield is
+     measured from its own canvas rect, so engines resize into the smaller box
+     without knowing this exists. */
+  top: var(--topnav-h);
+  right: 0;
+  bottom: 0;
+  left: 0;
   overflow: hidden;
   background: linear-gradient(#05070c, #070b12);
   color: #d6f5e3;

@@ -102,6 +102,12 @@ services:
         destination: https://portal-api-7i3v.onrender.com/api/*
 
       # Client-side routing, and the offline shell for navigations.
+      #
+      # /collage.html (the Collage maker, embedded at /utilities/collage) is a
+      # real file in the build, and Render does not apply a rule where a file
+      # exists — so this catch-all leaves it alone and it is served as itself.
+      # That is load-bearing: rewriting it to index.html would render the portal
+      # inside its own iframe.
       - type: rewrite
         source: /*
         destination: /index.html

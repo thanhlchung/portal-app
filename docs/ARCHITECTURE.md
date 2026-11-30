@@ -292,6 +292,68 @@ flow is not cosmetic.
 References: [ITP 2.3 (script-writable storage, HttpOnly guidance)](https://webkit.org/blog/9521/intelligent-tracking-prevention-2-3/),
 [the seven-day cap](https://openpwa.net/reference/storage/safari-seven-day-cap/).
 
+## 7b. Navigation — one header, two top menus, and a log-out that is always there
+
+The portal grew a screen at a time: notes, then games, then live share, then the collage maker.
+Each arrived with its own hand-written header, so which links you could see depended on which
+screen you were on — the games hub offered Notes and Share, the scores board offered its own
+Refresh and Play, the share screens offered a different set again, and the full-bleed game
+screen offered none of it. Nothing was broken; the navigation was simply different in every
+place, which is indistinguishable from broken from the user's side.
+
+Two rules replaced that:
+
+1. **There are two top-level menus, and they are the only ones.** `Games` lists every game plus
+   the hub. `Utilities` lists notes, live share and the collage maker — the three things that
+   are not games. The split is a product decision, so it is data in
+   `apps/pwa/src/components/TopNav.tsx` and it is asserted in `TopNav.test.tsx`: a sixth game
+   cannot ship without appearing in the Games menu, and a utility cannot drift into Games.
+2. **The header is rendered once, for every signed-in route** (`AppShell`). Screens render only
+   their `<main>`; there is nowhere for a screen to forget the menus, because it has no place to
+   draw them.
+
+Two implementation details were forced by the phone:
+
+- **The panels are sheets, not dropdowns anchored to their buttons.** On a 360px viewport the
+  menu buttons sit close to the right edge, so an anchored 232px panel either overflows the
+  viewport or is clipped by it. A fixed-position sheet spanning the width below the bar cannot.
+- **The arcade shell starts below the bar rather than behind it.** It is `position: fixed` and
+  full-bleed by design, so "the menus are always visible" required an offset: the header
+  publishes its real measured height as `--topnav-h` (a `ResizeObserver`, because that height
+  moves with the notch inset and with the platform's text-size setting) and `.play` offsets by
+  it. The engines are unaffected — they measure their own canvas rect and resize into the
+  smaller box.
+
+Sign-in is the deliberate exception: it renders its own bare header and no menus, because there
+is no session to end and every menu entry leads back to the gate.
+
+## 7c. The collage maker — why it is a second document
+
+`/utilities/collage` renders an `<iframe>` around `/collage.html`, a second Vite entry sharing
+the same build. That is an unusual choice for a React app, and it was made for three concrete
+reasons rather than convenience:
+
+1. **The stylesheet is not ours to scope.** It is transcribed from the Android app's
+   `activity_main.xml`, `colors.xml` and `themes.xml` — the port's most carefully checked part —
+   and it styles `html`, `body`, `header`, `footer`, `dialog` and bare `button`. Sharing a
+   document means rewriting every selector, which is exactly the fidelity that was verified.
+2. **It needs document-level `touch-action: none`.** The gesture machine owns every touch,
+   including two-finger pinches; without the document-level rule the browser claims the pinch
+   for page zoom and the second finger never arrives. The portal must not have that global.
+3. **Its dialogs are native `<dialog>` modals in the top layer.** In one document they would
+   render under the portal's sticky header and be hit-tested against it. That is not
+   hypothetical: it is the bug documented in §5.5 of the port's own report, where every tap on a
+   dialog radio opened the photo picker because a coordinate-only hit test said the tap belonged
+   to the canvas.
+
+The costs are honest ones: one extra document fetch on first visit (a 22 KB gzipped chunk plus a
+24 KB HTML file), `allow="web-share; clipboard-write"` spelled out for the features that cross
+the frame boundary, and a service-worker special case so an offline navigation to `/collage.html`
+is never answered with the portal shell — which would render the portal inside its own frame.
+
+The ported logic is ordinary TypeScript in `apps/pwa/src/collage/core/`, imported by nothing in
+the React app, so a future native shell or CLI renderer can reuse it unchanged.
+
 ## 8. Platform constraints that shaped this design
 
 These are the findings that changed decisions, not decoration. Each one is why some obvious-looking choice above is not the choice made.
@@ -423,6 +485,31 @@ Deployed 2026-11-18: static site `portal-pwa.onrender.com`, API
   wait half a minute for the screen that mails them a code.
 - **9/9 integration tests** still pass locally against real Postgres (PGlite),
   and typecheck is clean across both packages.
+
+### Verified in a real browser for the two top menus and the collage maker
+
+Checked with headless Chromium driven over the DevTools Protocol on a phone-sized
+viewport (`412 × 860`), against the local stack (PGlite + Vite), signing in through the real
+emailed-code flow — no mocks, no session injected:
+
+- **The header is on every signed-in screen** — notes, games hub, a game, a game's board, the
+  share hub and the collage maker all render both menus and `Log out`.
+- **The menus contain what they should.** Games: `All games, Asteroids, Space Invaders, Tetris,
+  Connect 4, Pac-Man`. Utilities: `Notes → /`, `Live share → /share`, `Collage maker →
+  /utilities/collage`.
+- **A game does not cover the menus.** The playfield's top edge measured exactly the header's
+  bottom edge (47 px), and the header was still the element on top at the tap point.
+- **The collage maker loads inside its frame** — `/collage.html` resolved, its canvas was
+  present, and the portal header stayed above it.
+- **The production build passes the port's own in-page checks** — `/collage.html?autotest=1` in
+  the Vite build returned `ok: true` with 3 photos placed, a merge absorbed into a single tile
+  with no seam pixel, framing, undo, a text box, and JPEG/PNG/4096 px exports.
+- **322 unit tests pass** — 141 pre-existing, 5 for the two menus, and 176 ported from the
+  Android app — and typecheck is clean.
+
+**Still unverified**, and deliberately not claimed: real fingers on real glass (pinch, twist,
+long-press), iOS Safari inside the iframe, and HEIC decoding. A synthetic pointer stream always
+agrees with itself — that is the one class of check this device cannot provide.
 
 ### Four things only a real deploy could reveal
 

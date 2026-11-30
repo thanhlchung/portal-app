@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { AppHeader } from "../components/AppHeader";
 import { requestCurrentPosition } from "../lib/location";
 import { linkProps, navigate } from "../lib/router";
 import {
@@ -95,9 +94,7 @@ export default function NewShareScreen() {
   }
 
   return (
-    <div className="app">
-      <AppHeader active="share" />
-      <main className="screen">
+    <main className="screen">
         <div className="screen-head">
           <h1 className="screen-title">Start a share</h1>
           <a className="link-button link-button--muted" {...linkProps("/share")}>
@@ -206,7 +203,6 @@ export default function NewShareScreen() {
           Location permission is asked for next. If you say no, the share still starts and you can
           watch everyone else.
         </p>
-      </main>
-    </div>
+    </main>
   );
 }

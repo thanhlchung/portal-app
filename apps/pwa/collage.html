@@ -1,0 +1,1043 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#0E1016" />
+    <title>Collage Maker</title>
+    <!-- A second Vite entry, not a React route: see src/collage/app.ts for why. -->
+    <style>
+      /* Colours come from the app's colors.xml / themes.xml so the two screens agree. */
+      :root {
+        --canvas-bg: #0e1016;
+        --panel-bg: #191d28;
+        --panel-stroke: #2b3040;
+        --accent: #7e8cff;
+        --on-accent: #0b0d14;
+        --secondary-container: #2a3050;
+        --on-secondary-container: #dde1ff;
+        --text-primary: #e9ecf5;
+        --text-secondary: #8c93a8;
+        --screen-margin: 16px;
+        --header-top-margin: 20px;
+        --footer-bottom-margin: 16px;
+      }
+      * {
+        box-sizing: border-box;
+        -webkit-tap-highlight-color: transparent;
+      }
+      /* `button { display: inline-flex }` outranks the UA's `[hidden]` rule, so every button that
+         relies on the attribute stayed visible — including a Delete action that only belongs on
+         the edit path. */
+      [hidden] {
+        display: none !important;
+      }
+      html,
+      body {
+        margin: 0;
+        height: 100%;
+        overflow: hidden;
+        /* The gesture machine owns every touch, including two-finger pinches. Without this the
+           browser claims the pinch for page zoom and the second finger never reaches us. */
+        touch-action: none;
+        background: var(--canvas-bg);
+        color: var(--text-primary);
+        font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        overscroll-behavior: none;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        /* The app draws edge to edge and pads for the system bars itself. */
+        padding: calc(var(--header-top-margin) + env(safe-area-inset-top)) var(--screen-margin)
+          calc(var(--footer-bottom-margin) + env(safe-area-inset-bottom)) var(--screen-margin);
+      }
+
+      /* ----------------------------------------------------------------- header */
+      header {
+        display: flex;
+        align-items: center;
+        /* Material's icon buttons already carry their own padding, so no extra gap is needed —
+           and every pixel here is one the title does not get. */
+        gap: 0;
+        row-gap: 6px;
+        /* Android keeps the title and all three controls on one row, and its `TextView` wraps
+           "Collage Maker" onto two lines to do it. At 412 CSS px the row does not fit (the title
+           wants 176 px and the controls 219 of the 380 available), so the controls drop to a
+           second row instead and the title stays intact. That is the one deliberate layout
+           deviation, recorded in WEB-PORT-FEASIBILITY.md §5.6 — the `row-gap` above and the
+           `margin-left: auto` below already exist for this case. */
+        flex-wrap: wrap;
+        flex: 0 0 auto;
+      }
+      .header-actions {
+        display: flex;
+        align-items: center;
+        gap: 0;
+        /* Pushed right whether it sits beside the title or drops below it. */
+        margin-left: auto;
+        flex: 0 0 auto;
+      }
+      .title-block {
+        flex: 1 1 auto;
+        margin-right: 4px;
+        white-space: nowrap;
+      }
+      .title-block h1 {
+        margin: 0;
+        font-size: 22px;
+        font-weight: 700;
+        line-height: 1.2;
+        /* No ellipsis: a truncated product name is worse than a second row. */
+        overflow: visible;
+      }
+      .title-block p {
+        margin: 2px 0 0;
+        font-size: 13px;
+        color: var(--text-secondary);
+      }
+      button {
+        font: inherit;
+        border: 0;
+        background: transparent;
+        color: var(--text-primary);
+        cursor: pointer;
+        touch-action: manipulation;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 6px;
+      }
+      button:disabled {
+        cursor: default;
+      }
+      /* A modal dialog focuses its first control on open, which drew a ring the app never shows.
+         `:focus-visible` keeps the ring where it is actually needed — keyboard navigation. */
+      button:focus {
+        outline: none;
+      }
+      button:focus-visible {
+        outline: 2px solid var(--accent);
+        outline-offset: 2px;
+      }
+      /* Material 3 disabled state: onSurface at 12% behind onSurface at 38%, not a faded accent. */
+      .filled:disabled {
+        background: rgba(233, 236, 245, 0.12);
+        color: rgba(233, 236, 245, 0.38);
+      }
+      .tonal:disabled {
+        background: rgba(233, 236, 245, 0.12);
+        color: rgba(233, 236, 245, 0.38);
+      }
+      button:active:not(:disabled) {
+        transform: scale(0.97);
+      }
+      /* IconButton: a touch target with no background, tinted with the theme's colourPrimary. */
+      .icon-button {
+        width: 46px;
+        height: 46px;
+        border-radius: 50%;
+        flex: 0 0 auto;
+        color: var(--accent);
+      }
+      /* TonalButton, as Material 3 draws it. */
+      .tonal {
+        background: var(--secondary-container);
+        color: var(--on-secondary-container);
+        border-radius: 20px;
+        min-height: 40px;
+        padding: 0 14px;
+        font-size: 14px;
+        font-weight: 600;
+        flex: 0 0 auto;
+        white-space: nowrap;
+      }
+      .tonal.icon-only {
+        width: 40px;
+        padding: 0;
+      }
+      /* Filled Button — the Undo control in the app. */
+      .filled {
+        background: var(--accent);
+        color: var(--on-accent);
+        border-radius: 20px;
+        min-height: 40px;
+        padding: 0 16px;
+        font-size: 14px;
+        font-weight: 700;
+        flex: 0 0 auto;
+      }
+      .tonal.on {
+        background: var(--accent);
+        color: var(--on-accent);
+      }
+      button svg {
+        flex: 0 0 auto;
+      }
+
+      /* ----------------------------------------------------------------- canvas */
+      main {
+        position: relative;
+        flex: 1 1 auto;
+        min-height: 0;
+        margin-top: 10px;
+      }
+      #canvas {
+        display: block;
+        touch-action: none;
+        user-select: none;
+      }
+
+      /* --------------------------------------------------------- hint and footer */
+      #gestureHint {
+        flex: 0 0 auto;
+        margin: 2px 0 0;
+        text-align: center;
+        font-size: 11px;
+        line-height: 1.45;
+        color: var(--text-secondary);
+      }
+      footer {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 8px;
+        flex: 0 0 auto;
+      }
+      footer .spacer {
+        flex: 1 1 auto;
+      }
+
+      /* -------------------------------------------------------------- overlays */
+      #status {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        bottom: calc(72px + env(safe-area-inset-bottom));
+        z-index: 11;
+        padding: 10px 14px;
+        border-radius: 10px;
+        background: rgba(35, 40, 56, 0.97);
+        border: 1px solid var(--panel-stroke);
+        color: var(--text-primary);
+        font-size: 12px;
+        line-height: 1.4;
+        text-align: center;
+        /* Never eats a touch: the canvas underneath stays fully usable while a message shows. */
+        pointer-events: none;
+        opacity: 0;
+        transform: translateY(6px);
+        transition: opacity 160ms ease, transform 160ms ease;
+      }
+      #status.show {
+        opacity: 1;
+        transform: translateY(0);
+      }
+      /* Never displayed: this element exists to trigger the save programmatically. */
+      #download {
+        display: none;
+      }
+
+      /* --------------------------------------------------------------- dialogs */
+      dialog#textDialog {
+        width: min(430px, calc(100vw - 24px));
+      }
+      dialog {
+        border: 1px solid var(--panel-stroke);
+        border-radius: 16px;
+        background: var(--panel-bg);
+        color: var(--text-primary);
+        padding: 20px 20px 12px;
+        width: min(360px, calc(100vw - 32px));
+        max-height: calc(100vh - 48px);
+        overflow-y: auto;
+      }
+      /* The dialog is focused on open only to keep the ring off its first button; the container
+         itself must not paint one. */
+      dialog:focus,
+      dialog:focus-visible {
+        outline: none;
+      }
+      dialog::backdrop {
+        background: rgba(5, 6, 10, 0.62);
+      }
+      dialog h2 {
+        margin: 0 0 14px;
+        font-size: 17px;
+        font-weight: 600;
+      }
+      .dialog-section {
+        border: 0;
+        padding: 0;
+        margin: 0 0 14px;
+      }
+      .dialog-section legend {
+        padding: 0;
+        margin-bottom: 6px;
+        font-size: 13px;
+        color: var(--text-primary);
+      }
+      /* A two-option segmented control, matching the app's toggle group. */
+      .segmented {
+        display: flex;
+      }
+      .segmented label {
+        flex: 1 1 0;
+      }
+      .segmented input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .segmented span {
+        display: block;
+        text-align: center;
+        padding: 10px 0;
+        font-size: 13px;
+        font-weight: 600;
+        border: 1px solid var(--panel-stroke);
+        color: var(--text-primary);
+      }
+      .segmented label:first-child span {
+        border-radius: 10px 0 0 10px;
+      }
+      .segmented label:last-child span {
+        border-radius: 0 10px 10px 0;
+        border-left: 0;
+      }
+      .segmented input:checked + span {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: var(--on-accent);
+      }
+      .radio-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+      .radio-list label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 9px 0;
+        font-size: 14px;
+      }
+      .radio-list input {
+        accent-color: var(--accent);
+        width: 18px;
+        height: 18px;
+        margin: 0;
+      }
+      .dialog-field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        font-size: 13px;
+        margin-bottom: 4px;
+      }
+      .dialog-field input {
+        font: inherit;
+        font-size: 15px;
+        padding: 11px 12px;
+        border-radius: 10px;
+        border: 1px solid var(--panel-stroke);
+        background: #232838;
+        color: var(--text-primary);
+      }
+      .dialog-field input:focus {
+        outline: 2px solid var(--accent);
+        outline-offset: 1px;
+      }
+      .dialog-summary {
+        margin: 12px 0 4px;
+        font-size: 13px;
+        color: var(--text-secondary);
+      }
+      .dialog-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 8px;
+      }
+      .dialog-actions button {
+        min-height: 40px;
+        padding: 0 18px;
+        border-radius: 20px;
+        font-size: 14px;
+        font-weight: 600;
+        background: var(--secondary-container);
+        color: var(--on-secondary-container);
+      }
+      .dialog-actions .primary {
+        background: var(--accent);
+        color: var(--on-accent);
+        font-weight: 700;
+      }
+
+      /* Palette swatches, 28dp as in dimens.xml. */
+      .swatch-row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        align-items: center;
+      }
+      .swatch-row button {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 1px solid var(--panel-stroke);
+        padding: 0;
+      }
+      .swatch-row button[aria-pressed="true"] {
+        border: 3px solid var(--accent);
+      }
+      .swatch-row input[type="color"] {
+        width: 28px;
+        height: 28px;
+        padding: 0;
+        border: 1px solid var(--panel-stroke);
+        border-radius: 50%;
+        background: transparent;
+        cursor: pointer;
+      }
+      .slider-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .slider-row input[type="range"] {
+        flex: 1 1 auto;
+        accent-color: var(--accent);
+        min-height: 32px;
+      }
+      .slider-row output {
+        min-width: 44px;
+        text-align: right;
+        font-size: 13px;
+        color: var(--text-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+
+      /* Material-style outlined field with a floating label. */
+      .material-field {
+        display: block;
+        position: relative;
+        margin: 14px 0 0;
+      }
+      .material-field-label {
+        position: absolute;
+        top: -7px;
+        left: 10px;
+        padding: 0 4px;
+        background: var(--panel-bg);
+        font-size: 11px;
+        color: var(--text-secondary);
+        pointer-events: none;
+      }
+      .material-field textarea,
+      .material-field select {
+        width: 100%;
+        font: inherit;
+        font-size: 15px;
+        padding: 12px;
+        border-radius: 10px;
+        border: 1px solid var(--panel-stroke);
+        background: transparent;
+        color: var(--text-primary);
+        resize: vertical;
+      }
+      /* Material's outlined field thickens its own border on focus; an extra outline on top of the
+         border reads as a double ring. */
+      .material-field textarea:focus,
+      .material-field select:focus {
+        outline: none;
+        border-color: var(--accent);
+        box-shadow: inset 0 0 0 1px var(--accent);
+      }
+      .material-field select {
+        appearance: none;
+        background-image: linear-gradient(45deg, transparent 50%, var(--text-secondary) 50%),
+          linear-gradient(135deg, var(--text-secondary) 50%, transparent 50%);
+        background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%;
+        background-size: 5px 5px, 5px 5px;
+        background-repeat: no-repeat;
+        padding-right: 34px;
+      }
+      .text-style-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 12px;
+      }
+      .text-style-row .spacer {
+        flex: 1 1 auto;
+      }
+      /* Three attached outlined buttons, single selection — the app's toggle group. */
+      .align-group {
+        display: flex;
+      }
+      .align-group label {
+        display: block;
+      }
+      .align-group input {
+        position: absolute;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .align-group span {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 48px;
+        height: 44px;
+        border: 1px solid var(--panel-stroke);
+        color: var(--text-primary);
+      }
+      .align-group label:first-child span {
+        border-radius: 10px 0 0 10px;
+      }
+      .align-group label:last-child span {
+        border-radius: 0 10px 10px 0;
+        border-left: 0;
+      }
+      .align-group label + label span {
+        border-left: 0;
+      }
+      .align-group input:checked + span {
+        background: var(--secondary-container);
+        color: var(--on-secondary-container);
+        border-color: var(--accent);
+      }
+      .material-check {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        cursor: pointer;
+      }
+      .material-check input {
+        appearance: none;
+        width: 20px;
+        height: 20px;
+        margin: 0;
+        border: 2px solid var(--text-secondary);
+        border-radius: 4px;
+        display: grid;
+        place-content: center;
+      }
+      .material-check input:checked {
+        background: var(--accent);
+        border-color: var(--accent);
+      }
+      .material-check input:checked::after {
+        content: "";
+        width: 10px;
+        height: 6px;
+        border-left: 2px solid var(--on-accent);
+        border-bottom: 2px solid var(--on-accent);
+        transform: rotate(-45deg) translate(1px, -1px);
+      }
+      .material-check .bold {
+        font-weight: 700;
+        font-size: 15px;
+      }
+      .material-check .italic {
+        font-style: italic;
+        font-size: 15px;
+      }
+      .section-head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-top: 14px;
+        font-size: 13px;
+      }
+      .section-head > span:first-child {
+        flex: 1 1 auto;
+      }
+      .head-actions {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+      }
+      .style-label {
+        margin: 8px 0 0;
+        font-size: 15px;
+        color: var(--text-primary);
+      }
+      .style-label.spaced {
+        margin-top: 16px;
+      }
+      .style-width-row {
+        display: flex;
+        align-items: center;
+        margin-top: 16px;
+        font-size: 15px;
+      }
+      .style-width-row span {
+        flex: 1 1 auto;
+      }
+      .style-width-row strong {
+        color: var(--accent);
+        font-weight: 700;
+      }
+      .style-slider {
+        width: 100%;
+        margin: 10px 0 4px;
+        accent-color: var(--accent);
+        min-height: 32px;
+      }
+      /* The rainbow swatch opens a colour picker in the app; here it is a native colour input. */
+      .custom-swatch {
+        display: block;
+        width: 28px;
+        height: 28px;
+        margin: 4px 0 0;
+        border-radius: 50%;
+        border: 1px solid var(--panel-stroke);
+        padding: 0;
+        /* A rainbow *ring*, as `CustomSwatchView` draws it. */
+        background:
+          radial-gradient(circle, var(--panel-bg) 0 40%, transparent 42%),
+          conic-gradient(#ff0000, #ffff00, #00ff00, #00ffff, #0000ff, #ff00ff, #ff0000);
+      }
+      .custom-swatch[aria-pressed="true"] {
+        border: 3px solid var(--accent);
+        background: var(--custom-colour, #fff);
+      }
+      /* The crossed-out circle meaning "no colour". */
+      .none-swatch {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        border: 1px solid var(--panel-stroke);
+        background: transparent;
+        padding: 0;
+        position: relative;
+      }
+      .none-swatch::after {
+        content: "";
+        position: absolute;
+        left: 2px;
+        right: 2px;
+        top: 50%;
+        height: 2px;
+        background: var(--text-secondary);
+        transform: rotate(-45deg);
+      }
+      .none-swatch[aria-pressed="true"] {
+        border: 3px solid var(--accent);
+      }
+      .none-swatch[aria-pressed="true"]::after {
+        background: var(--accent);
+      }
+      .opacity-row {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        margin-top: 2px;
+        font-size: 13px;
+      }
+      .opacity-row .opacity-label {
+        color: var(--text-secondary);
+        margin-right: 4px;
+      }
+      .opacity-row input[type="range"] {
+        flex: 1 1 auto;
+        accent-color: var(--accent);
+        min-height: 32px;
+      }
+      .opacity-row output {
+        min-width: 46px;
+        text-align: right;
+        font-weight: 700;
+        color: var(--accent);
+        font-variant-numeric: tabular-nums;
+      }
+      .opacity-row.disabled .opacity-label,
+      .opacity-row.disabled output {
+        opacity: 0.45;
+      }
+      .opacity-row input:disabled {
+        opacity: 0.45;
+      }
+      .dialog-actions .danger {
+        background: transparent;
+        color: #e06c75;
+        padding: 0 8px;
+      }
+      .dialog-actions .spacer {
+        flex: 1 1 auto;
+      }
+
+      /* ---------------------------------------------------- colour picker */
+      dialog#colourDialog {
+        width: min(400px, calc(100vw - 24px));
+      }
+      #colourWheel {
+        display: block;
+        width: 100%;
+        height: 240px;
+        touch-action: none;
+      }
+      .colour-preview-row {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-top: 10px;
+      }
+      .colour-preview {
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        border: 1px solid var(--panel-stroke);
+        flex: 0 0 auto;
+      }
+      .colour-value {
+        font-size: 14px;
+        color: var(--text-secondary);
+        font-variant-numeric: tabular-nums;
+      }
+      .colour-hint {
+        margin: 14px 0 6px;
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+      .collage-sample {
+        height: 190px;
+        border-radius: 12px;
+        background: rgba(35, 40, 56, 0.55);
+        overflow: hidden;
+      }
+      #colourSample {
+        display: block;
+        width: 100%;
+        height: 100%;
+        touch-action: none;
+        cursor: crosshair;
+      }
+      .visually-hidden {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        opacity: 0;
+        pointer-events: none;
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Header: title, grid summary, then the only controls the app offers here. -->
+    <header>
+      <div class="title-block">
+        <h1>Collage Maker</h1>
+        <p id="gridSize">2 × 2 grid</p>
+      </div>
+
+      <div class="header-actions">
+        <button id="addText" class="icon-button" type="button" aria-label="Add text" title="Add text">
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M2.5,4v3h5v12h3V7h5V4H2.5z" />
+          <path fill="currentColor" d="M21.5,9h-9v3h3v7h3v-7h3V9z" />
+        </svg>
+      </button>
+
+      <button
+        id="appearance"
+        class="icon-button"
+        type="button"
+        aria-label="Grid appearance"
+        title="Grid appearance"
+      >
+        <svg width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M12,3c-4.97,0 -9,4.03 -9,9s4.03,9 9,9c0.83,0 1.5,-0.67 1.5,-1.5 0,-0.39 -0.15,-0.74 -0.39,-1.01 -0.23,-0.26 -0.38,-0.61 -0.38,-0.99 0,-0.83 0.67,-1.5 1.5,-1.5L16,17c2.76,0 5,-2.24 5,-5 0,-4.97 -4.03,-9 -9,-9z"
+          />
+          <path fill="currentColor" d="M6.5,12c-0.83,0 -1.5,-0.67 -1.5,-1.5S5.67,9 6.5,9 8,9.67 8,10.5 7.33,12 6.5,12z" />
+          <path fill="currentColor" d="M9.5,8C8.67,8 8,7.33 8,6.5S8.67,5 9.5,5s1.5,0.67 1.5,1.5S10.33,8 9.5,8z" />
+          <path fill="currentColor" d="M14.5,8c-0.83,0 -1.5,-0.67 -1.5,-1.5S13.67,5 14.5,5s1.5,0.67 1.5,1.5S15.33,8 14.5,8z" />
+          <path fill="currentColor" d="M17.5,12c-0.83,0 -1.5,-0.67 -1.5,-1.5S16.67,9 17.5,9s1.5,0.67 1.5,1.5 -0.67,1.5 -1.5,1.5z" />
+        </svg>
+      </button>
+
+        <button id="newGrid" class="tonal" type="button">
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path fill="currentColor" d="M4,4h7v7h-7z" />
+            <path fill="currentColor" d="M13,4h7v7h-7z" />
+            <path fill="currentColor" d="M4,13h7v7h-7z" />
+            <path fill="currentColor" d="M13,13h7v7h-7z" />
+          </svg>
+          <span>New grid</span>
+        </button>
+      </div>
+    </header>
+
+    <main>
+      <canvas id="canvas"></canvas>
+    </main>
+
+    <p id="gestureHint">
+      Tap a cell to add photos &middot; pinch and twist to resize or rotate<br />
+      Drag to reposition or swap &middot; long-press to delete &middot; Zoom to magnify
+    </p>
+
+    <footer>
+      <button id="undo" class="filled" type="button" disabled>
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M12.5,8c-2.65,0 -5.05,0.99 -6.9,2.6L2,7v9h9l-3.62,-3.62c1.39,-1.16 3.16,-1.88 5.12,-1.88 3.54,0 6.55,2.31 7.6,5.5l2.37,-0.78C21.08,11.03 17.15,8 12.5,8z"
+          />
+        </svg>
+        <span>Undo</span>
+      </button>
+
+      <button id="zoomToggle" class="tonal" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M15.5,14h-0.79l-0.28,-0.27C15.41,12.59 16,11.11 16,9.5 16,5.91 13.09,3 9.5,3S3,5.91 3,9.5 5.91,16 9.5,16c1.61,0 3.09,-0.59 4.23,-1.57l0.27,0.28v0.79l5,4.99L20.49,19l-4.99,-5zM9.5,14C7.01,14 5,11.99 5,9.5S7.01,5 9.5,5 14,7.01 14,9.5 11.99,14 9.5,14zM12,10h-2v2H9v-2H7V9h2V7h1v2h2v1z"
+          />
+        </svg>
+        <span>Zoom</span>
+      </button>
+
+      <span class="spacer"></span>
+
+      <button id="share" class="tonal icon-only" type="button" aria-label="Share" title="Share" hidden>
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M18,16.08c-0.76,0 -1.44,0.3 -1.96,0.77L8.91,12.7C8.96,12.47 9,12.24 9,12s-0.04,-0.47 -0.09,-0.7l7.05,-4.11C16.5,7.69 17.21,8 18,8c1.66,0 3,-1.34 3,-3s-1.34,-3 -3,-3 -3,1.34 -3,3c0,0.24 0.04,0.47 0.09,0.7L8.04,9.81C7.5,9.31 6.79,9 6,9c-1.66,0 -3,1.34 -3,3s1.34,3 3,3c0.79,0 1.5,-0.31 2.04,-0.81l7.12,4.16c-0.05,0.21 -0.08,0.43 -0.08,0.65 0,1.61 1.31,2.92 2.92,2.92s2.92,-1.31 2.92,-2.92 -1.31,-2.92 -2.92,-2.92z"
+          />
+        </svg>
+      </button>
+
+      <button id="exportOpen" class="tonal" type="button">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <path fill="currentColor" d="M19,9h-4V3H9v6H5l7,7 7,-7z" />
+          <path fill="currentColor" d="M5,18v2h14v-2H5z" />
+        </svg>
+        <span>Export</span>
+      </button>
+    </footer>
+
+    <!-- -------------------------------------------------------------- dialogs -->
+    <dialog id="exportDialog" aria-labelledby="exportTitle">
+      <h2 id="exportTitle">Export collage</h2>
+
+      <fieldset class="dialog-section">
+        <legend>Format</legend>
+        <div class="segmented" role="radiogroup" aria-label="Format">
+          <label><input type="radio" name="exportFormat" value="image/jpeg" checked /><span>JPEG</span></label>
+          <label><input type="radio" name="exportFormat" value="image/png" /><span>PNG</span></label>
+        </div>
+      </fieldset>
+
+      <fieldset class="dialog-section">
+        <legend>Resolution</legend>
+        <div class="radio-list" role="radiogroup" aria-label="Resolution">
+          <label><input type="radio" name="exportPreset" value="1080" /><span>1080 px</span></label>
+          <label><input type="radio" name="exportPreset" value="1440" /><span>1440 px</span></label>
+          <label><input type="radio" name="exportPreset" value="2160" checked /><span>2160 px</span></label>
+          <label><input type="radio" name="exportPreset" value="2880" /><span>2880 px</span></label>
+          <label><input type="radio" name="exportPreset" value="4096" /><span>4096 px — maximum</span></label>
+        </div>
+      </fieldset>
+
+      <label class="dialog-field">
+        <span>Custom width in pixels</span>
+        <input
+          id="exportWidthInput"
+          type="text"
+          inputmode="numeric"
+          maxlength="5"
+          autocomplete="off"
+          value="2160"
+        />
+      </label>
+
+      <p id="exportSummary" class="dialog-summary">Exports as 2160 × 2160 px JPEG</p>
+
+      <div class="dialog-actions">
+        <button type="button" id="exportCancel">Cancel</button>
+        <button type="button" id="exportConfirm" class="primary">Export</button>
+      </div>
+    </dialog>
+
+    <dialog id="appearanceDialog" aria-labelledby="appearanceTitle">
+      <h2 id="appearanceTitle">Grid appearance</h2>
+
+      <p class="style-label">Cell colour</p>
+      <!-- The "any colour" swatch sits on its own line under the label, as in the app. -->
+      <button
+        type="button"
+        class="custom-swatch"
+        data-custom="cell"
+        aria-label="Any cell colour"
+        title="Any colour"
+      ></button>
+      <div class="swatch-row" id="cellSwatches"></div>
+
+      <p class="style-label spaced">Border colour</p>
+      <button
+        type="button"
+        class="custom-swatch"
+        data-custom="border"
+        aria-label="Any border colour"
+        title="Any colour"
+      ></button>
+      <div class="swatch-row" id="borderSwatches"></div>
+
+      <div class="style-width-row">
+        <span>Border width</span>
+        <strong id="borderWidthValue">2.0 dp</strong>
+      </div>
+      <input id="borderWidth" class="style-slider" type="range" min="0" max="8" step="1" value="4" />
+
+      <div class="dialog-actions">
+        <button type="button" id="appearanceCancel">Cancel</button>
+        <button type="button" id="appearanceApply" class="primary">Apply</button>
+      </div>
+    </dialog>
+
+
+    <dialog id="colourDialog" aria-labelledby="colourTitle" tabindex="-1">
+      <h2 id="colourTitle">Pick a colour</h2>
+      <canvas id="colourWheel"></canvas>
+      <div class="colour-preview-row">
+        <span id="colourPreview" class="colour-preview" title="Picked colour"></span>
+        <span id="colourValue" class="colour-value">#C8CCD4</span>
+      </div>
+      <p class="colour-hint">Or tap a colour in your collage</p>
+      <div class="collage-sample"><canvas id="colourSample"></canvas></div>
+      <div class="dialog-actions">
+        <button type="button" id="colourCancel">Cancel</button>
+        <button type="button" id="colourOk" class="primary">OK</button>
+      </div>
+    </dialog>
+
+
+    <dialog id="gridSizeDialog" aria-labelledby="gridSizeTitle">
+      <h2 id="gridSizeTitle">New grid</h2>
+
+      <div class="style-width-row">
+        <span>Rows</span>
+        <strong id="rowsValue">2</strong>
+      </div>
+      <input id="rowsSlider" class="style-slider" type="range" min="0" max="31" step="1" value="1" />
+
+      <div class="style-width-row">
+        <span>Columns</span>
+        <strong id="colsValue">2</strong>
+      </div>
+      <input id="colsSlider" class="style-slider" type="range" min="0" max="31" step="1" value="1" />
+
+      <p id="gridSizeSummary" class="dialog-summary">2 × 2 grid · 4 cells</p>
+
+      <div class="dialog-actions">
+        <button type="button" id="gridSizeCancel">Cancel</button>
+        <button type="button" id="gridSizeCreate" class="primary">Create</button>
+      </div>
+    </dialog>
+
+    <dialog id="textDialog" aria-labelledby="textTitle">
+      <h2 id="textTitle">Add text</h2>
+
+      <label class="material-field">
+        <span class="material-field-label">Text</span>
+        <textarea id="textContent" rows="3" maxlength="500">Text</textarea>
+      </label>
+
+      <div class="text-style-row">
+        <div class="align-group" role="radiogroup" aria-label="Alignment">
+          <label title="Align left">
+            <input type="radio" name="textAlign" value="LEFT" />
+            <span>
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M15,15H3v2h12v-2zM15,7H3v2h12V7zM3,13h18v-2H3v2zM3,21h18v-2H3v2z" />
+              </svg>
+            </span>
+          </label>
+          <label title="Align centre">
+            <input type="radio" name="textAlign" value="CENTER" checked />
+            <span>
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M7,15v2h10v-2H7zM3,7v2h18V7H3zM3,13h18v-2H3v2zM3,21h18v-2H3v2z" />
+              </svg>
+            </span>
+          </label>
+          <label title="Align right">
+            <input type="radio" name="textAlign" value="RIGHT" />
+            <span>
+              <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+                <path fill="currentColor" d="M3,21h18v-2H3v2zM9,17h12v-2H9v2zM3,13h18v-2H3v2zM9,9h12V7H9v2zM3,3v2h18V3H3z" />
+              </svg>
+            </span>
+          </label>
+        </div>
+        <span class="spacer"></span>
+        <label class="material-check"><input type="checkbox" id="textBold" checked /><span class="bold">B</span></label>
+        <label class="material-check"><input type="checkbox" id="textItalic" /><span class="italic">I</span></label>
+      </div>
+
+      <label class="material-field">
+        <span class="material-field-label">Font</span>
+        <select id="textFont"></select>
+      </label>
+
+      <div class="section-head">
+        <span>Text colour</span>
+        <button type="button" class="custom-swatch" data-custom="text" aria-label="Any colour" title="Any colour"></button>
+      </div>
+      <div class="swatch-row" id="textColourSwatches"></div>
+
+      <div class="section-head">
+        <span>Background</span>
+        <span class="head-actions">
+          <button type="button" class="none-swatch" data-none="background" aria-label="No colour" title="No colour"></button>
+          <button type="button" class="custom-swatch" data-custom="background" aria-label="Any colour" title="Any colour"></button>
+        </span>
+      </div>
+      <div class="swatch-row" id="textBackgroundSwatches"></div>
+      <div class="opacity-row" id="backgroundOpacityRow">
+        <span class="opacity-label">Opacity</span>
+        <input type="range" id="backgroundOpacity" min="0" max="100" step="1" value="0" />
+        <output id="backgroundOpacityValue">0%</output>
+      </div>
+
+      <div class="section-head">
+        <span>Border</span>
+        <span class="head-actions">
+          <button type="button" class="none-swatch" data-none="border" aria-label="No colour" title="No colour"></button>
+          <button type="button" class="custom-swatch" data-custom="border" aria-label="Any colour" title="Any colour"></button>
+        </span>
+      </div>
+      <div class="swatch-row" id="textBorderSwatches"></div>
+      <div class="opacity-row" id="borderOpacityRow">
+        <span class="opacity-label">Opacity</span>
+        <input type="range" id="borderOpacity" min="0" max="100" step="1" value="0" />
+        <output id="borderOpacityValue">0%</output>
+      </div>
+
+      <div class="dialog-actions">
+        <button type="button" id="textDelete" hidden class="danger">Delete</button>
+        <span class="spacer"></span>
+        <button type="button" id="textCancel">Cancel</button>
+        <button type="button" id="textOk" class="primary">OK</button>
+      </div>
+    </dialog>
+
+    <!-- Status is a transient overlay, not a layout participant: a message must never resize or
+         reflow the controls. -->
+    <div id="status" role="status" aria-live="polite"></div>
+
+    <!-- Never displayed: triggers the save programmatically. -->
+    <a id="download" hidden download>Save</a>
+
+    <input id="files" class="visually-hidden" type="file" accept="image/*" multiple />
+    <script type="module" src="/src/collage/app.ts"></script>
+  </body>
+</html>

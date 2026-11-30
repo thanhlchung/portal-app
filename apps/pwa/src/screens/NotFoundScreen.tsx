@@ -9,26 +9,17 @@ import { linkProps } from "../lib/router";
  */
 export default function NotFoundScreen({ slug }: { slug: string }) {
   return (
-    <div className="app">
-      <header className="app-header">
-        <a className="brand brand--link" {...linkProps("/")}>
-          <span className="brand-mark" aria-hidden="true" />
-          <span className="brand-name">Portal</span>
+    <main className="screen screen--center">
+      <div className="empty">
+        <p className="empty-title">No game called “{slug}”</p>
+        <p className="empty-sub">
+          It may have been renamed or not ported yet. The games that do exist are on the games
+          screen.
+        </p>
+        <a className="button button--compact button--primary" {...linkProps("/play")}>
+          See the games
         </a>
-      </header>
-
-      <main className="screen screen--center">
-        <div className="empty">
-          <p className="empty-title">No game called “{slug}”</p>
-          <p className="empty-sub">
-            It may have been renamed or not ported yet. The games that do exist are on the
-            games screen.
-          </p>
-          <a className="button button--compact button--primary" {...linkProps("/play")}>
-            See the games
-          </a>
-        </div>
-      </main>
-    </div>
+      </div>
+    </main>
   );
 }

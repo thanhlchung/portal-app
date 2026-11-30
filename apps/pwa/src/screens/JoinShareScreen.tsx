@@ -1,6 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
-import { AppHeader } from "../components/AppHeader";
 import { ApiError } from "../lib/api";
 import { requestCurrentPosition } from "../lib/location";
 import { linkProps, navigate } from "../lib/router";
@@ -54,9 +53,7 @@ export default function JoinShareScreen({ token }: { token: string }) {
   }
 
   return (
-    <div className="app">
-      <AppHeader active="share" />
-      <main className="screen">
+    <main className="screen">
         <div className="screen-head">
           <h1 className="screen-title">You&apos;re invited</h1>
           <a className="link-button link-button--muted" {...linkProps("/share")}>
@@ -136,7 +133,6 @@ export default function JoinShareScreen({ token }: { token: string }) {
             </p>
           </div>
         ) : null}
-      </main>
-    </div>
+    </main>
   );
 }

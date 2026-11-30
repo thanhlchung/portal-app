@@ -1,6 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { AppHeader } from "../components/AppHeader";
 import { InstallPrompt } from "../components/InstallPrompt";
 import { authClient, type SessionUser } from "../lib/auth-client";
 import { useServerNow } from "../lib/clock";
@@ -49,8 +48,7 @@ export default function ShareHubScreen({ user }: { user: SessionUser }) {
   const ended = shares.filter((share) => share.status === "ended");
 
   return (
-    <div className="app">
-      <AppHeader active="share" />
+    <>
       <InstallPrompt />
 
       <main className="screen">
@@ -169,7 +167,7 @@ export default function ShareHubScreen({ user }: { user: SessionUser }) {
           </ul>
         </section>
       </main>
-    </div>
+    </>
   );
 }
 

@@ -25,23 +25,7 @@ export default function GamesLauncher() {
   );
 
   return (
-    <div className="app">
-      <header className="app-header">
-        <a className="brand brand--link" {...linkProps("/")}>
-          <span className="brand-mark" aria-hidden="true" />
-          <span className="brand-name">Portal</span>
-        </a>
-        <div className="header-actions">
-          <a className="link-button link-button--muted" {...linkProps("/")}>
-            Notes
-          </a>
-          <a className="link-button link-button--muted" {...linkProps("/share")}>
-            Share
-          </a>
-        </div>
-      </header>
-
-      <main className="screen">
+    <main className="screen">
         <div className="screen-head">
           <h1 className="screen-title">Games</h1>
           <span className="screen-meta">
@@ -128,11 +112,10 @@ export default function GamesLauncher() {
           })}
         </ul>
 
-        <p className="board-note">
-          One board per game — and a match result is not a score.
-        </p>
-      </main>
-    </div>
+      <p className="board-note">
+        One board per game — and a match result is not a score.
+      </p>
+    </main>
   );
 }
 
@@ -147,13 +130,11 @@ export function RedirectTo({ to }: { to: string }) {
   }, [to]);
 
   return (
-    <div className="app">
-      <main className="screen">
-        <div className="skeleton-stack" aria-hidden="true">
-          <div className="skeleton skeleton-title" />
-          <div className="skeleton skeleton-row" />
-        </div>
-      </main>
-    </div>
+    <main className="screen">
+      <div className="skeleton-stack" aria-hidden="true">
+        <div className="skeleton skeleton-title" />
+        <div className="skeleton skeleton-row" />
+      </div>
+    </main>
   );
 }
