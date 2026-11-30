@@ -673,13 +673,40 @@
       }
 
       /* ---------------------------------------------------- colour picker */
+      /*
+       * The picker is the tallest dialog in the app — a hue ring, a preview, and a snapshot of the
+       * collage to sample from — and on a phone it used to be taller than the visible area, so the
+       * Cancel / OK row sat below the fold and the dialog had to be scrolled to reach it. It is
+       * laid out as a column that fits the viewport instead:
+       *
+       *   - the dialog never exceeds the frame (the collage runs inside the portal's iframe, so
+       *     `100vh` here is the *iframe's* height, not the screen's);
+       *   - everything above the sample is fixed, and the sample is the only part that gives way,
+       *     down to a floor that still shows the collage recognisably;
+       *   - the action row never shrinks, so the buttons are reachable at any size.
+       *
+       * That is a deliberate deviation from Android, where the equivalent dialog simply scrolls.
+       */
       dialog#colourDialog {
         width: min(400px, calc(100vw - 24px));
+        display: flex;
+        flex-direction: column;
+        max-height: calc(100vh - 24px);
+        overflow: hidden;
       }
+      dialog#colourDialog > h2,
+      dialog#colourDialog > .colour-preview-row,
+      dialog#colourDialog > .colour-hint,
+      dialog#colourDialog > .dialog-actions {
+        flex: 0 0 auto;
+      }
+      /* 220px rather than 240px: the ring is the largest fixed cost, and the app's own geometry
+         (ringRadius = min(w,h)/2 - 4) scales with the box, so this stays the same control. */
       #colourWheel {
         display: block;
         width: 100%;
-        height: 240px;
+        height: 220px;
+        flex: 0 0 auto;
         touch-action: none;
       }
       .colour-preview-row {
@@ -706,7 +733,15 @@
         color: var(--text-secondary);
       }
       .collage-sample {
+        /* `layoutSampleView()` sets both dimensions from the collage's own aspect ratio, and gives
+           way on a short viewport by narrowing as well as shortening — so the preview stays the
+           collage and nothing else. `align-self: center` centres it when the dialog is wider than
+           the collage's shape allows, and the flex floor is the last resort. */
+        width: 100%;
         height: 190px;
+        align-self: center;
+        flex: 0 1 auto;
+        min-height: 88px;
         border-radius: 12px;
         background: rgba(35, 40, 56, 0.55);
         overflow: hidden;

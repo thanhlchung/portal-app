@@ -1314,15 +1314,52 @@ function clampSampleOffsets(): void {
       : Math.min(0, Math.max(height - drawnHeight, sampleView.offsetY));
 }
 
+/**
+ * How much vertical space the dialog can give the sample panel.
+ *
+ * The panel is the only row of the colour picker that may shrink (see `dialog#colourDialog` in
+ * collage.html), so the budget is the dialog's own cap minus every *other* row — measured, not
+ * hardcoded, so the title, the hint and the action row can change without this drifting.
+ */
+function sampleHeightBudget(): number {
+  const panel = colourSampleCanvas.parentElement;
+  const style = getComputedStyle(colourDialog);
+  let used = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+  for (const child of Array.from(colourDialog.children)) {
+    if (child === panel) continue;
+    const childStyle = getComputedStyle(child);
+    used +=
+      child.getBoundingClientRect().height +
+      Number.parseFloat(childStyle.marginTop) +
+      Number.parseFloat(childStyle.marginBottom);
+  }
+  // The same cap the stylesheet applies; floored so a tiny window still gets a usable picker.
+  const frame = Math.max(360, globalThis.innerHeight - 24);
+  return Math.floor(frame - used);
+}
+
 function layoutSampleView(): void {
   const snapshotForAspect = sampleView.snapshot;
   const panel = colourSampleCanvas.parentElement;
-  if (snapshotForAspect !== null && panel !== null && panel.clientWidth > 0) {
+  if (snapshotForAspect !== null && panel !== null) {
     // Size the panel to the collage's own shape, so the preview is the collage and nothing else —
     // a fixed-height panel letterboxed a square collage with bands either side.
+    //
+    // The panel now has to *fit* as well as match, which means capping the height at 300px and, on
+    // a short viewport, narrowing the panel too: shrinking only the height would letterbox the
+    // collage inside it, which is exactly what `previewShowsOnlyCollage` in autotest.ts exists to
+    // catch. The wheel is a full-width child, so its width is the dialog's content width.
     const aspect = snapshotForAspect.height / snapshotForAspect.width;
-    const height = Math.max(120, Math.min(360, panel.clientWidth * aspect));
-    panel.style.height = `${Math.round(height)}px`;
+    const contentWidth = colourWheelCanvas.clientWidth || panel.clientWidth;
+    if (contentWidth > 0) {
+      const height = Math.max(
+        88,
+        Math.min(300, contentWidth * aspect, sampleHeightBudget()),
+      );
+      const width = Math.min(contentWidth, Math.round(height / aspect));
+      panel.style.width = `${Math.round(width)}px`;
+      panel.style.height = `${Math.round(height)}px`;
+    }
   }
   const { width, height } = sampleViewSize();
   const dpr = Math.max(1, Math.min(3, globalThis.devicePixelRatio ?? 1));
@@ -1570,13 +1607,33 @@ document.getElementById('colourOk')?.addEventListener('click', () => {
   target?.(picked);
 });
 
-globalThis.addEventListener('resize', () => {
-  if (colourDialog.open) {
-    layoutWheel();
-    drawWheel();
-    layoutSampleView();
-  }
-});
+function relayoutColourPicker(): void {
+  if (!colourDialog.open) return;
+  layoutWheel();
+  drawWheel();
+  layoutSampleView();
+}
+
+globalThis.addEventListener('resize', relayoutColourPicker);
+
+// The dialog is a flex column that gives way to the viewport, so its own size can change without
+// the window doing so (a pinch-zoom of the page, a phone bar appearing, the sample panel hitting
+// its floor). Both canvases size their backing stores from their boxes, so a stale box means a
+// blurry wheel or a mis-scaled snapshot: re-measure whenever the dialog's size actually changes.
+if (typeof ResizeObserver === 'function') {
+  let lastWidth = 0;
+  let lastHeight = 0;
+  new ResizeObserver((entries) => {
+    const box = entries[0]?.contentRect;
+    if (!box) return;
+    const width = Math.round(box.width);
+    const height = Math.round(box.height);
+    if (width === lastWidth && height === lastHeight) return;
+    lastWidth = width;
+    lastHeight = height;
+    relayoutColourPicker();
+  }).observe(colourDialog);
+}
 
 // endregion
 

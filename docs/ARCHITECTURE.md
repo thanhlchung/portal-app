@@ -354,6 +354,16 @@ is never answered with the portal shell — which would render the portal inside
 The ported logic is ordinary TypeScript in `apps/pwa/src/collage/core/`, imported by nothing in
 the React app, so a future native shell or CLI renderer can reuse it unchanged.
 
+**One layout deviation inside the frame.** The collage maker's colour picker (a hue ring, a preview
+and a snapshot of the collage to sample colours from) is taller than a phone's visible area once
+the portal's header is accounted for, so Android's equivalent simply scrolls. In the frame there
+is nowhere to scroll to without losing the buttons, so the dialog is a flex column instead: it
+never exceeds the frame, everything above the sample is fixed, the sample is the only row that
+gives way — narrowing as well as shortening, so the preview still shows the collage and nothing
+else — and the Cancel / OK row never shrinks. `100vh` inside the frame is the *iframe's* height,
+not the screen's, which is why the fix had to be measured on a device-sized viewport rather than
+reasoned about: the report came from a real phone where the buttons sat below the fold.
+
 ### The bug a real deployment found: export, twice
 
 The first report after the collage maker went live was *"export appears to be exporting the
