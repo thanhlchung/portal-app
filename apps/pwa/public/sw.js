@@ -22,8 +22,9 @@
 // Invaders with v5; Tetris with v6; Connect 4 and match records with v7;
 // its difficulty picker with v8; Pac-Man with v9; game audio with v10;
 // Connect 4's sound kit with v11; the two top menus, log out on every screen
-// and the collage maker with v12).
-const VERSION = "v12";
+// and the collage maker with v12; the colour picker's fit-to-frame layout and an
+// error surface inside the collage document with v13).
+const VERSION = "v13";
 const SHELL_CACHE = `portal-shell-${VERSION}`;
 const ASSET_CACHE = `portal-assets-${VERSION}`;
 
@@ -67,11 +68,18 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
+    // Only the portal shell may be cached under `/index.html`. A navigation inside the collage
+    // maker's iframe (`/collage.html`) is also a navigation request, and caching that response
+    // under the shell's name would replace the portal with the collage document for every offline
+    // launch afterwards.
+    const isShellNavigation = url.pathname !== "/collage.html";
     event.respondWith(
       fetch(request)
         .then((response) => {
-          const copy = response.clone();
-          caches.open(SHELL_CACHE).then((cache) => cache.put("/index.html", copy));
+          if (isShellNavigation) {
+            const copy = response.clone();
+            caches.open(SHELL_CACHE).then((cache) => cache.put("/index.html", copy));
+          }
           return response;
         })
         .catch(async () => {

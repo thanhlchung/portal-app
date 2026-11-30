@@ -692,7 +692,9 @@
         display: flex;
         flex-direction: column;
         max-height: calc(100vh - 24px);
-        overflow: hidden;
+        /* Scrollable only as a last resort: the JS budget below is what makes the dialog fit, and
+           the buttons must never be the thing that gets clipped if it is ever wrong. */
+        overflow-y: auto;
       }
       dialog#colourDialog > h2,
       dialog#colourDialog > .colour-preview-row,
@@ -735,12 +737,14 @@
       .collage-sample {
         /* `layoutSampleView()` sets both dimensions from the collage's own aspect ratio, and gives
            way on a short viewport by narrowing as well as shortening — so the preview stays the
-           collage and nothing else. `align-self: center` centres it when the dialog is wider than
-           the collage's shape allows, and the flex floor is the last resort. */
+           collage and nothing else. Sizing is done in JS (it needs the collage's aspect ratio and
+           the space left over), so this row must not also be shrunk by flex: a box that shrinks
+           after the canvas was measured draws a stretched snapshot. `align-self: center` centres
+           it when the dialog is wider than the collage's shape allows. */
         width: 100%;
         height: 190px;
         align-self: center;
-        flex: 0 1 auto;
+        flex: 0 0 auto;
         min-height: 88px;
         border-radius: 12px;
         background: rgba(35, 40, 56, 0.55);

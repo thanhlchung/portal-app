@@ -744,6 +744,24 @@ let captureFailures = 0;
  */
 let gestureActive = false;
 
+/**
+ * Forgets every pointer the machine is holding.
+ *
+ * Call it whenever the touch sequence cannot be trusted to end normally — the window losing focus,
+ * the document being hidden, or a dialog opening from a tap. Without it, one lost `pointerup` is
+ * permanent: `gestureActive` stays true, every later touch is captured and has its click
+ * suppressed, and the UI looks frozen while still painting.
+ */
+function resetPointerState(): void {
+  held.clear();
+  gestureActive = false;
+}
+
+globalThis.addEventListener('blur', resetPointerState);
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') resetPointerState();
+});
+
 function noteError(what: string, error: unknown): void {
   if (pointerErrors.length < 20) pointerErrors.push(`${what}: ${String(error)}`);
 }
@@ -1108,6 +1126,9 @@ function tryPointerCapture(element: Element, pointerId: number): void {
 const colourDialog = document.getElementById('colourDialog') as HTMLDialogElement;
 const colourWheelCanvas = document.getElementById('colourWheel') as HTMLCanvasElement;
 const colourSampleCanvas = document.getElementById('colourSample') as HTMLCanvasElement;
+/** The panel and its caption belong together: both go when there is no collage to sample. */
+const colourSamplePanel = colourSampleCanvas.parentElement as HTMLElement;
+const colourHintEl = document.querySelector<HTMLElement>('.colour-hint') as HTMLElement;
 const colourPreviewEl = document.getElementById('colourPreview') as HTMLElement;
 const colourValueEl = document.getElementById('colourValue') as HTMLElement;
 
@@ -1335,7 +1356,10 @@ function sampleHeightBudget(): number {
   }
   // The same cap the stylesheet applies; floored so a tiny window still gets a usable picker.
   const frame = Math.max(360, globalThis.innerHeight - 24);
-  return Math.floor(frame - used);
+  // `getComputedStyle().margin*` is "auto" or "" in some states; a NaN here would propagate into
+  // `panel.style.width = "NaNpx"`, which the browser ignores silently.
+  const budget = frame - used;
+  return Number.isFinite(budget) ? Math.floor(budget) : 300;
 }
 
 function layoutSampleView(): void {
@@ -1352,10 +1376,7 @@ function layoutSampleView(): void {
     const aspect = snapshotForAspect.height / snapshotForAspect.width;
     const contentWidth = colourWheelCanvas.clientWidth || panel.clientWidth;
     if (contentWidth > 0) {
-      const height = Math.max(
-        88,
-        Math.min(300, contentWidth * aspect, sampleHeightBudget()),
-      );
+      const height = Math.max(88, Math.min(300, contentWidth * aspect, sampleHeightBudget()));
       const width = Math.min(contentWidth, Math.round(height / aspect));
       panel.style.width = `${Math.round(width)}px`;
       panel.style.height = `${Math.round(height)}px`;
@@ -1583,27 +1604,45 @@ function openColourPicker(initialRgb: number, onPicked: (rgb: number) => void): 
   setWheelRgb(initialRgb);
   sampleView.snapshot = makeCollageSnapshot();
   sampleView.hasMarker = false;
-  if (sampleView.snapshot === null) {
-    // No drawable collage (a zero-sized frame, say). Drop the previous pick's snapshot rather than
-    // leaving a stale one on screen: a preview of the wrong collage is worse than a blank panel.
-    const panel = colourSampleCanvas.parentElement;
-    panel?.style.removeProperty('width');
-    panel?.style.removeProperty('height');
+  // An empty collage has nothing to sample, so the whole section goes rather than showing an empty
+  // box that looks like a rendering failure — and the picker is a good deal shorter without it,
+  // which on a phone is the difference between the buttons being on screen or not.
+  const samplable = sampleView.snapshot !== null;
+  colourSamplePanel.hidden = !samplable;
+  colourHintEl.hidden = !samplable;
+  if (!samplable) {
+    colourSamplePanel.style.removeProperty('width');
+    colourSamplePanel.style.removeProperty('height');
   }
+  // A finger that never reported its lift (a file dialog, a system gesture, a phone call) leaves a
+  // pointer in the machine, and while one is held *every* touch is treated as a gesture and has its
+  // click suppressed — including the taps on this dialog's own buttons. Start from a clean slate so
+  // the dialog can always be dismissed.
+  resetPointerState();
   colourDialog.showModal();
   // Focus the dialog itself, so opening it does not draw a focus ring around Cancel — the app
   // shows no focused control here. Tab still reaches every button.
   colourDialog.focus();
-  // Layout has to happen while the dialog is on screen and measurable.
-  layoutWheel();
-  drawWheel();
-  layoutSampleView();
+  layoutRetries = 0;
+  paintColourPicker();
   refreshColourPreview();
 }
 
-document.getElementById('colourCancel')?.addEventListener('click', () => {
+function closeColourPicker(): void {
   colourPickerTarget = null;
   colourDialog.close();
+}
+
+document.getElementById('colourCancel')?.addEventListener('click', closeColourPicker);
+
+// Two more ways out, because a dialog that cannot be dismissed traps the whole screen: a tap on the
+// backdrop (the click target is the dialog element itself, not its content) and the platform's own
+// cancel gesture — Escape, and the Back button on Android.
+colourDialog.addEventListener('click', (event) => {
+  if (event.target === colourDialog) closeColourPicker();
+});
+colourDialog.addEventListener('cancel', () => {
+  colourPickerTarget = null;
 });
 
 document.getElementById('colourOk')?.addEventListener('click', () => {
@@ -1614,33 +1653,71 @@ document.getElementById('colourOk')?.addEventListener('click', () => {
   target?.(picked);
 });
 
-function relayoutColourPicker(): void {
+/**
+ * Paints both canvases, but only once their boxes have a size.
+ *
+ * The picker is opened from inside another modal dialog, in an iframe, sometimes with the page
+ * zoomed, and a canvas measured before layout gives a zero box — which silently draws nothing
+ * (`ringRadius` goes negative and `drawWheel` returns). Rather than trust the first synchronous
+ * measurement, retry on the next frames until there is something to paint, for a bounded time.
+ * A blank colour wheel with no message is the worst possible outcome here: it looks like a freeze.
+ */
+function paintColourPicker(): void {
   if (!colourDialog.open) return;
-  layoutWheel();
-  drawWheel();
-  layoutSampleView();
+  const rect = colourWheelCanvas.getBoundingClientRect();
+  if (rect.width < 8 || rect.height < 8) {
+    if (++layoutRetries <= 30) {
+      globalThis.requestAnimationFrame(paintColourPicker);
+      return;
+    }
+    layoutRetries = 0;
+    setStatus('Colour picker could not measure its canvas — close and reopen it', 8000);
+    return;
+  }
+  layoutRetries = 0;
+  // Each step is isolated: one failing must not leave the other blank, and on a phone there is no
+  // console to notice it did.
+  try {
+    layoutWheel();
+    drawWheel();
+  } catch (error) {
+    noteError('wheel', error);
+    setStatus(`Colour wheel failed: ${error instanceof Error ? error.message : String(error)}`, 8000);
+  }
+  try {
+    layoutSampleView();
+  } catch (error) {
+    noteError('sample', error);
+  }
 }
 
-globalThis.addEventListener('resize', relayoutColourPicker);
+let layoutRetries = 0;
 
-// The dialog is a flex column that gives way to the viewport, so its own size can change without
-// the window doing so (a pinch-zoom of the page, a phone bar appearing, the sample panel hitting
-// its floor). Both canvases size their backing stores from their boxes, so a stale box means a
-// blurry wheel or a mis-scaled snapshot: re-measure whenever the dialog's size actually changes.
-if (typeof ResizeObserver === 'function') {
-  let lastWidth = 0;
-  let lastHeight = 0;
-  new ResizeObserver((entries) => {
-    const box = entries[0]?.contentRect;
-    if (!box) return;
-    const width = Math.round(box.width);
-    const height = Math.round(box.height);
-    if (width === lastWidth && height === lastHeight) return;
-    lastWidth = width;
-    lastHeight = height;
-    relayoutColourPicker();
-  }).observe(colourDialog);
-}
+globalThis.addEventListener('resize', () => {
+  if (!colourDialog.open) return;
+  layoutRetries = 0;
+  paintColourPicker();
+});
+
+// region Uncaught failures are shown, not swallowed
+//
+// On a phone there is no console. The port's own history is a list of failures that looked like
+// "the feature does nothing", and this dialog's predecessor is the reason this exists: a throw
+// inside an event listener leaves a half-painted modal on screen with no way to tell whether the
+// app is frozen or merely broken. The status toast is the app's existing channel for an outcome
+// the user has to read, so an uncaught error goes there — and into the diagnostics array, where a
+// `?autotest` run can find it.
+globalThis.addEventListener('error', (event) => {
+  noteError('uncaught', event.message);
+  setStatus(`Something went wrong: ${event.message}`, 8000);
+});
+globalThis.addEventListener('unhandledrejection', (event) => {
+  const reason = event.reason instanceof Error ? event.reason.message : String(event.reason);
+  noteError('unhandledrejection', reason);
+  setStatus(`Something went wrong: ${reason}`, 8000);
+});
+
+// endregion
 
 // endregion
 

@@ -364,6 +364,36 @@ else — and the Cancel / OK row never shrinks. `100vh` inside the frame is the 
 not the screen's, which is why the fix had to be measured on a device-sized viewport rather than
 reasoned about: the report came from a real phone where the buttons sat below the fold.
 
+**A blank modal, on one phone, once.** The next report was worse than a scroll: the picker appeared
+with an empty wheel and an empty preview, and could not be dismissed. It has not been reproduced
+here — headless Chromium inside the iframe, at the device's `devicePixelRatio` of 2.8125 and with
+the page zoomed to the ~1.2× the screenshot implies, paints and dismisses correctly — so the fixes
+are aimed at the mechanisms that can produce it rather than at a confirmed line:
+
+- **The first measurement after `showModal()` is not trusted.** Both canvases are sized from their
+  boxes, and a canvas that measures `0 × 0` silently draws nothing (`ringRadius` goes negative and
+  `drawWheel` returns). Painting now retries on animation frames until there is something to paint,
+  bounded, and says so in the status toast if it never gets there. Verified by forcing a zero-size
+  measurement at open: the wheel heals without reopening the dialog.
+- **Dismissal has three independent paths**: the Cancel button, a tap on the backdrop, and the
+  platform's own cancel (Escape, and the Back button on Android). A dialog that traps the screen is
+  worse than a dialog that scrolls.
+- **A lost `pointerup` no longer swallows every later tap.** `gestureActive` is reset whenever the
+  picker opens, the window loses focus or the document is hidden. This is the one mechanism that
+  makes *all* taps — including the dialog's own buttons — stop working while the app still paints,
+  which is exactly the reported shape.
+- **Failures are visible.** Uncaught errors and rejections in the collage document now surface in
+  the status toast and in the diagnostics array. On a phone there is no console, and "the feature
+  does nothing" is the failure mode this port keeps meeting.
+- **The sample section hides itself** when there is no collage to sample, instead of showing an
+  empty box that reads as a rendering failure.
+
+The service worker also had a latent bug found while chasing this: **a navigation inside the
+collage maker's iframe is a navigation request**, and the SW was caching every navigation's response
+under `/index.html` — so one visit to `/utilities/collage` would replace the cached portal shell
+with the collage document, and the next offline launch would open the collage maker instead of the
+portal. Only non-collage navigations update the shell cache now (v13).
+
 ### The bug a real deployment found: export, twice
 
 The first report after the collage maker went live was *"export appears to be exporting the
