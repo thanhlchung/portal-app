@@ -364,6 +364,28 @@ else — and the Cancel / OK row never shrinks. `100vh` inside the frame is the 
 not the screen's, which is why the fix had to be measured on a device-sized viewport rather than
 reasoned about: the report came from a real phone where the buttons sat below the fold.
 
+**The closed dialog that rendered anyway.** The real cause of both phone reports was one stylesheet
+line of mine, not the canvas, the gesture machine or the frame. Making the picker fit meant
+`display: flex` on `dialog#colourDialog` — and the UA's `dialog:not([open]) { display: none }` is a
+*type*-selector rule, so an id-selector `display` outranks it. The picker therefore rendered from
+page load on every visit: a modal-looking "Pick a colour" box with an unpainted wheel (nothing had
+ever opened it), the hex value that was the markup's default (`#C8CCD4`), its preview swatch empty,
+no backdrop, and a Cancel button that could do nothing at all — `close()` on a dialog that was never
+open is a no-op, and even with `open === false` the box stayed on screen. That is both reports: the
+"buttons below the fold" one (the box was simply there, taller than the frame) and the "cannot
+dismiss" one.
+
+Two lessons, both of which this document already records and which I walked into anyway:
+
+1. **`open` is state; visibility is rendering.** Every check asserted `dialog.open === false`, which
+   was true the whole time. The harness now measures the box — `hiddenBeforeOpen` and
+   `hiddenAfterOk` in `colourtest` — and reads `display`, so a dialog that is closed on paper but on
+   screen fails the check. This is the same trap as `button { display: inline-flex }` vs `[hidden]`,
+   and as §5.4's "assert on the rendered effect, not on the state".
+2. **A stylesheet rule on an id selector beats the UA's conditional defaults.** Any `display` on
+   `dialog`, `[hidden]`, `details > summary` and friends needs its closed/hidden counterpart spelled
+   out in the same breath.
+
 **A blank modal, on one phone, once.** The next report was worse than a scroll: the picker appeared
 with an empty wheel and an empty preview, and could not be dismissed. It has not been reproduced
 here — headless Chromium inside the iframe, at the device's `devicePixelRatio` of 2.8125 and with

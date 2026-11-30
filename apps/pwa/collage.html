@@ -687,7 +687,19 @@
        *
        * That is a deliberate deviation from Android, where the equivalent dialog simply scrolls.
        */
-      dialog#colourDialog {
+      /*
+       * The closed state is stated explicitly, and it has to be: the UA's
+       * `dialog:not([open]) { display: none }` is a type-selector rule, so ANY `display` set on an
+       * id selector (`dialog#colourDialog`) outranks it. Declaring `display: flex` here without a
+       * closed-state rule made the picker render from page load on every visit — a modal-looking
+       * "Pick a colour" box with an unpainted wheel (nothing had opened it), a hex value that was
+       * the markup's default, and a Cancel button that could do nothing because `close()` on a
+       * dialog that was never open is a no-op. Reported from a phone as "stuck at pick a colour".
+       */
+      dialog#colourDialog:not([open]) {
+        display: none;
+      }
+      dialog#colourDialog[open] {
         width: min(400px, calc(100vw - 24px));
         display: flex;
         flex-direction: column;

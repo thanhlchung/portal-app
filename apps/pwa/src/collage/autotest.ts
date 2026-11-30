@@ -1236,7 +1236,9 @@ export async function runTextTest(cm: Record<string, unknown>): Promise<void> {
       out.afterNoneDisabled === true &&
       out.afterNoneDimmed === true &&
       out.fiftyPercentLabel === '50%' &&
+      out.hiddenBeforeOpen === true &&
       out.dialogClosedOnOk === true &&
+      out.hiddenAfterOk === true &&
       out.createdText === 'Text' &&
       out.createdColourOpaque === true &&
       out.createdBackgroundAlpha === 127 &&
@@ -1651,6 +1653,22 @@ export async function runColourTest(cm: Record<string, unknown>): Promise<void> 
   const onError = (event: ErrorEvent): void => errors.push(String(event.message));
   globalThis.addEventListener('error', onError);
 
+  /**
+   * Is this element actually on screen?
+   *
+   * `dialog.open` is the *state*, not the rendering, and the two came apart for real: a stylesheet
+   * rule with `display: flex` on `dialog#colourDialog` outranked the UA's `dialog:not([open])
+   * { display: none }`, so the picker was on screen from page load with `open === false`. Assertions
+   * on `open` agreed that everything was closed while the user was looking at a dialog they could
+   * not dismiss. Measure the box instead.
+   */
+  const visible = (element: Element): boolean => {
+    const style = getComputedStyle(element);
+    if (style.display === 'none' || style.visibility === 'hidden') return false;
+    const box = element.getBoundingClientRect();
+    return box.width > 0 && box.height > 0;
+  };
+
   const pointer = (target: Element, type: string, id: number, clientX: number, clientY: number): void => {
     target.dispatchEvent(
       new PointerEvent(type, {
@@ -1672,6 +1690,10 @@ export async function runColourTest(cm: Record<string, unknown>): Promise<void> 
   };
 
   try {
+    // Nothing may be on screen before it is opened. This is the check this test was missing.
+    out.hiddenBeforeOpen = !visible(dialog);
+    flush();
+
     // Opened from a text box's "any colour" background swatch, as a user would.
     $<HTMLButtonElement>('addText').click();
     document.querySelector<HTMLButtonElement>('.custom-swatch[data-custom="background"]')?.click();
@@ -1729,6 +1751,8 @@ export async function runColourTest(cm: Record<string, unknown>): Promise<void> 
 
     $<HTMLButtonElement>('colourOk').click();
     out.dialogClosedOnOk = !dialog.open;
+    // Closed *and* gone: `open === false` alone is what let a permanently-visible picker ship.
+    out.hiddenAfterOk = !visible(dialog);
     out.textDialogStillOpen = ($('textDialog') as HTMLDialogElement).open;
     out.backgroundOpacity = $('backgroundOpacityValue').textContent;
     out.backgroundSliderEnabled = !($<HTMLInputElement>('backgroundOpacity').disabled);

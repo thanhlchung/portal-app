@@ -23,8 +23,9 @@
 // its difficulty picker with v8; Pac-Man with v9; game audio with v10;
 // Connect 4's sound kit with v11; the two top menus, log out on every screen
 // and the collage maker with v12; the colour picker's fit-to-frame layout and an
-// error surface inside the collage document with v13).
-const VERSION = "v13";
+// error surface inside the collage document with v13; the colour dialog's closed
+// state, which it had stopped rendering, with v14).
+const VERSION = "v14";
 const SHELL_CACHE = `portal-shell-${VERSION}`;
 const ASSET_CACHE = `portal-assets-${VERSION}`;
 
