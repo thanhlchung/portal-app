@@ -354,6 +354,28 @@ is never answered with the portal shell — which would render the portal inside
 The ported logic is ordinary TypeScript in `apps/pwa/src/collage/core/`, imported by nothing in
 the React app, so a future native shell or CLI renderer can reuse it unchanged.
 
+### The bug a real deployment found: export, twice
+
+The first report after the collage maker went live was *"export appears to be exporting the
+collage twice"*, and it was true: the Export button's click handler was **registered twice** —
+a duplicated six-line block carried over from the probe — so one press rendered the collage
+twice and triggered two downloads. The second export was not merely redundant: `triggerDownload`
+revokes the previous object URL, so it also pulled the first export's blob out from under the
+browser mid-download.
+
+Two things about it are worth keeping:
+
+1. **A guard, not just a deletion.** The duplicate is gone, but the handler now also sets an
+   `exporting` flag for the duration of the render, so two presses in the same task cannot both
+   start an export. That is verified deterministically (two synchronous clicks → one download),
+   not with a timed double tap: a 2160px JPEG of a 2×2 grid can finish inside 120 ms, so a timed
+   test proves nothing either way.
+2. **The probe's own check passed while the bug was present**, because it asserted that *a file
+   appeared* — and one did. Counting is the assertion that would have caught it, which is the
+   same lesson §5.4 of the port report records three times over: a check that observes the wrong
+   quantity agrees with a broken feature. The download count is now measured directly, from the
+   browser's own `Page.downloadWillBegin` events, and it read **2 before the fix and 1 after**.
+
 ## 8. Platform constraints that shaped this design
 
 These are the findings that changed decisions, not decoration. Each one is why some obvious-looking choice above is not the choice made.

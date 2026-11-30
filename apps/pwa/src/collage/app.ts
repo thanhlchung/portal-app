@@ -2062,31 +2062,30 @@ exportWidthInput.addEventListener('input', () => {
 document.getElementById('exportCancel')?.addEventListener('click', () => {
   exportDialog.close();
 });
-
-exportConfirm.addEventListener('click', () => {
-  const size = pendingExportSize();
-  const format = exportFormat;
-  // Dismissed the moment the render starts, exactly as the app dismisses the dialog and reports
-  // through a message instead.
-  exportDialog.close();
-  exportConfirm.disabled = true;
-  void exportAt(size.widthPx, format).finally(() => {
-    exportConfirm.disabled = false;
-  });
-});
-
-// endregion
-
 document.getElementById('exportOpen')?.addEventListener('click', openExportDialog);
 
+/**
+ * True while a render is in flight.
+ *
+ * The guard is not decoration: this handler was registered **twice** (a duplicated block carried
+ * over from the probe), so a single press rendered and downloaded the collage twice, and the
+ * second export revoked the first export's object URL before the browser had finished with it.
+ * Registering once fixes the cause; the flag means a genuine double-tap cannot reintroduce the
+ * symptom, because an export is ~1 s of work and the button is behind a dialog for none of it.
+ */
+let exporting = false;
+
 exportConfirm.addEventListener('click', () => {
+  if (exporting) return;
   const size = pendingExportSize();
   const format = exportFormat;
+  exporting = true;
   // Dismissed the moment the render starts, exactly as the app dismisses the dialog and reports
   // through a message instead.
   exportDialog.close();
   exportConfirm.disabled = true;
   void exportAt(size.widthPx, format).finally(() => {
+    exporting = false;
     exportConfirm.disabled = false;
   });
 });
