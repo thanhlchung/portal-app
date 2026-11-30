@@ -1583,6 +1583,13 @@ function openColourPicker(initialRgb: number, onPicked: (rgb: number) => void): 
   setWheelRgb(initialRgb);
   sampleView.snapshot = makeCollageSnapshot();
   sampleView.hasMarker = false;
+  if (sampleView.snapshot === null) {
+    // No drawable collage (a zero-sized frame, say). Drop the previous pick's snapshot rather than
+    // leaving a stale one on screen: a preview of the wrong collage is worse than a blank panel.
+    const panel = colourSampleCanvas.parentElement;
+    panel?.style.removeProperty('width');
+    panel?.style.removeProperty('height');
+  }
   colourDialog.showModal();
   // Focus the dialog itself, so opening it does not draw a focus ring around Cancel — the app
   // shows no focused control here. Tab still reaches every button.
