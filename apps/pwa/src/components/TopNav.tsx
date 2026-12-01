@@ -44,6 +44,11 @@ export const UTILITY_ITEMS: readonly TopMenuItem[] = [
     to: "/utilities/collage",
     hint: "Photos into a grid, then export",
   },
+  {
+    label: "Share portal",
+    to: "/utilities/portal",
+    hint: "Link and QR code for this address",
+  },
 ];
 
 /** Every game, plus the hub, in registry order. */

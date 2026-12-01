@@ -539,6 +539,42 @@ instance for nobody's benefit. The button refetches the same query key, so React
 existing rows visible while the new ones land (no skeleton flash) and the label becomes
 "Refreshing…" with the control disabled until it settles, which also makes a double press harmless.
 
+## 7d-bis. The QR code on the Share portal screen
+
+`/utilities/portal` shows the portal's own address, a Copy button and a QR code.
+Two decisions worth recording:
+
+**The QR is encoded in the app, not fetched from an image service.** A QR-as-a-service
+URL would send "someone opened the share screen, from this IP, now" to a third party on
+every view, break with no network, and fight the rule that this app loads no external
+assets. `lib/qr.ts` is ~380 lines of the standard: byte mode, error-correction level M,
+versions 1–10, Reed–Solomon over GF(256), the two-column zigzag placement, and mask
+selection by the four penalty rules. A URL is one short byte string, which is the case
+the standard handles most simply, and level M keeps the portal's address at version 3
+(29×29) instead of a denser symbol.
+
+**It is verified against a reference encoder, module for module** — not by eye, and not
+by "it scanned once". `lib/qr.test.ts` compares every module of six symbols with
+matrices produced by the Python `qrcode` package, across versions 1, 3, 7 and 10: the
+capacity boundary (a payload that exactly fills version 1), a symbol carrying version
+information, one with mixed-size data blocks, and UTF-8. That differential found two
+real bugs that a decoder round-trip would have hidden:
+
+1. **The function-module set was too broad** — every module in row 8 and column 8 was
+   treated as reserved for format information, but between the finders those rows carry
+   *data*. 4–18 modules per symbol came out inverted. It still scanned; it was simply
+   wrong, and only a module-level comparison can see the difference, because any mask is
+   decodable and the format bits follow whatever mask the encoder chose.
+2. **The mask was chosen by scoring the finished symbol** rather than the symbol before
+   the format bits are written — which makes each candidate's score depend on its own
+   mask. The reference scores the blank form, so matching it meant moving the scoring
+   ahead of the format/version writes (and leaving the always-dark module light while
+   scoring, exactly as the reference does).
+
+The rendering side is checked too: the browser test samples the drawn canvas at every
+module centre and compares it with the matrix computed in Node, which is what catches a
+quiet zone, scale or orientation mistake that a pixel-perfect encoder would not.
+
 ## 7e. Telling the user the server is waking up
 
 A Render free instance spins down after 15 minutes without traffic and answers its

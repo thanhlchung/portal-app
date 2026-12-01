@@ -28,14 +28,14 @@ function renderNav({ isAdmin = false }: { isAdmin?: boolean } = {}): string {
 }
 
 describe("top menus", () => {
-  it("puts exactly notes, live share and the collage maker under Utilities", () => {
+  it("puts the utilities under Utilities, in the order they are offered", () => {
     assert.deepEqual(
       UTILITY_ITEMS.map((item) => item.label),
-      ["Notes", "Live share", "Collage maker"],
+      ["Notes", "Live share", "Collage maker", "Share portal"],
     );
     assert.deepEqual(
       UTILITY_ITEMS.map((item) => item.to),
-      ["/", "/share", "/utilities/collage"],
+      ["/", "/share", "/utilities/collage", "/utilities/portal"],
     );
   });
 

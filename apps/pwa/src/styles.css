@@ -419,6 +419,74 @@ body {
   color: var(--text-muted);
 }
 
+/* ---------- share this portal ---------- */
+
+/*
+ * The QR sits on its own white card, in both colour schemes: the code needs a light
+ * quiet zone around it, and a dark theme behind it stops many scanners. The rest of
+ * the screen is the address itself, which is what a person without a camera uses.
+ */
+.portal-link-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius-lg);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow-card);
+}
+
+.portal-link-qr {
+  display: block;
+  /* Whole modules are drawn at a fixed size; keep the browser from resampling them. */
+  image-rendering: pixelated;
+  border-radius: 8px;
+  background: #ffffff;
+}
+
+.portal-link-hint {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.portal-link-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.portal-link-label {
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--text-subtle);
+}
+
+.portal-link-url {
+  display: block;
+  padding: 12px 14px;
+  border-radius: var(--radius-md);
+  background: var(--bg-sunken);
+  border: 1px solid var(--border);
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--text);
+  /* Selectable by hand for the case where the clipboard is refused. */
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.portal-link-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 /* ---------- admin: the usage list ---------- */
 
 /*

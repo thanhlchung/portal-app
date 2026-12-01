@@ -13,6 +13,7 @@ import GamesLauncher, { RedirectTo } from "./screens/GamesLauncher";
 import JoinShareScreen from "./screens/JoinShareScreen";
 import NewShareScreen from "./screens/NewShareScreen";
 import NotesScreen from "./screens/NotesScreen";
+import PortalLinkScreen from "./screens/PortalLinkScreen";
 import NotFoundScreen from "./screens/NotFoundScreen";
 import ShareHubScreen from "./screens/ShareHubScreen";
 import SignInScreen from "./screens/SignInScreen";
@@ -134,6 +135,14 @@ function renderRoutes({
     return (
       <AppShell>
         <AdminUsersScreen />
+      </AppShell>
+    );
+  }
+
+  if (path === "/utilities/portal") {
+    return (
+      <AppShell>
+        <PortalLinkScreen />
       </AppShell>
     );
   }

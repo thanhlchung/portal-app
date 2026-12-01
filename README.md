@@ -59,7 +59,7 @@ button are always on screen:
 
 ```
 Games      → every game in the registry, plus the hub
-Utilities  → Notes, Live share, Collage maker
+Utilities  → Notes, Live share, Collage maker, Share portal
 Admin      → Users (only rendered for an admin)
 Log out    → always visible, on every screen including a game
 ```
@@ -67,6 +67,7 @@ Log out    → always visible, on every screen including a game
 | Path | Screen | Menu |
 | --- | --- | --- |
 | `/` | Notes (the portal's original screen) | Utilities |
+| `/utilities/portal` | **Share this portal** — the address to copy, plus a QR code | Utilities |
 | `/utilities/collage` | **Collage maker** — photos into a grid, then export | Utilities |
 | `/share` | **Live Share** hub — active shares, recently ended ones, display name | Utilities |
 | `/share/new` | Start a share: duration, people, consent, then location permission | Utilities |
