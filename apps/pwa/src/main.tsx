@@ -2,6 +2,7 @@ import { PersistQueryClientProvider } from "@tanstack/react-query-persist-client
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import { installApiWakeTracking } from "./lib/api-wake";
 import { persister, queryClient } from "./lib/query";
 import { watchForUpdates } from "./lib/update";
 import "./styles.css";
@@ -46,6 +47,10 @@ if (import.meta.env.PROD && "serviceWorker" in navigator) {
     });
   });
 }
+
+// Before anything else issues a request: the first one on a cold instance is the
+// whole point of this, and it starts the moment the session check runs.
+installApiWakeTracking();
 
 watchForUpdates();
 

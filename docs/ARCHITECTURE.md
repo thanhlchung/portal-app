@@ -539,6 +539,40 @@ instance for nobody's benefit. The button refetches the same query key, so React
 existing rows visible while the new ones land (no skeleton flash) and the label becomes
 "Refreshing…" with the control disabled until it settles, which also makes a double press harmless.
 
+## 7e. Telling the user the server is waking up
+
+A Render free instance spins down after 15 minutes without traffic and answers its
+first request 25–60 s later. Nothing in that response says what happened: the request
+simply sits. From the user's side it is indistinguishable from a hang, and the screen
+that suffers is the first one — sign-in, where the wait lands in the middle of the
+only action available.
+
+There is no header or status code to read, so the signal is **elapsed time**: a warm
+API answers in well under a second, so a request still pending after
+`SLOW_REQUEST_MS` (1.5 s) is, in practice, a cold start. `lib/api-wake.ts` wraps
+`window.fetch` once at startup — covering the typed Hono client, Better Auth's own
+requests and the service worker's fetches, not just calls that happen to go through
+one helper — and tracks each request's lifecycle; `components/WakeNotice.tsx`
+renders "Starting the server — 14s · It sleeps when idle, so the first request can
+take up to a minute" while any request is past the threshold.
+
+Four details that make it honest rather than decorative:
+
+- **Slow, not "cold".** A very slow network looks identical from the browser, so the
+  copy claims only what is observable.
+- **A request becomes slow only if it is still pending** when the threshold passes.
+  Judging at settle time would flag a 200 ms request because a later one was slow.
+- **`finally`, not `then`.** A failed or aborted request ends the wait; a banner that
+  outlives its request is worse than no banner.
+- **Out of flow, `pointer-events: none`.** It appears mid-action and must not reflow
+  the screen or eat a tap — the export bug in the collage maker was a status message
+  that pushed the buttons it was reporting on.
+
+The obvious alternative — polling to keep the instance awake — is the one thing not
+to do: the free tier grants 750 instance-hours per workspace per month and *suspends
+every free service until the next month* when they run out, and a 15-minute keep-alive
+alone is ~730 h. The wait is the free tier; the honest move is to show it.
+
 ## 8. Platform constraints that shaped this design
 
 These are the findings that changed decisions, not decoration. Each one is why some obvious-looking choice above is not the choice made.
@@ -546,7 +580,7 @@ These are the findings that changed decisions, not decoration. Each one is why s
 | Constraint | Consequence in this design |
 | --- | --- |
 | **Render blocks outbound SMTP**: port 25 for all services, and **465/587 as well on free instances**. ([docs](https://render.com/docs/free.md)) | No nodemailer. Email goes out over **Resend's HTTPS API**. An SMTP client would pass locally and fail in production — the worst kind of bug. |
-| **Free web services spin down after 15 min idle, and take about a minute to come back.** ([docs](https://render.com/docs/free.md)) | For a *native* app this would be fatal: the first request of a session would stall ~50s. For this PWA it is survivable — the shell is a free static site that never sleeps — but a **paid instance is the recommendation** the moment anyone real uses it. The sign-in request is the first API call a new user makes, which is exactly the wrong one to make cold. |
+| **Free web services spin down after 15 min idle, and take about a minute to come back.** ([docs](https://render.com/docs/free.md)) | For a *native* app this would be fatal: the first request of a session would stall ~50s. For this PWA it is survivable — the shell is a free static site that never sleeps — but a **paid instance is the recommendation** the moment anyone real uses it. The sign-in request is the first API call a new user makes, which is exactly the wrong one to make cold. Until then the wait is **made visible**: any request still in flight after 1.5s raises a "Starting the server — 14s" banner under the header (§7e), so a 26-second cold start reads as work rather than a hang. |
 | **Free Render Postgres expires 30 days after creation** (14-day grace, then deleted; no backups; one free database per workspace). ([docs](https://render.com/docs/free.md)) | Free tier is for prototypes only. Critically, **after expiry the database is inaccessible — the grace period exists only to upgrade**, so data must be exported before the expiry date. **Taken seriously: the portal moved to Neon's free tier and the Render database was deleted on 2026-12-01.** `render.yaml` now declares no database at all, so a Blueprint sync cannot bring one back; `pnpm --filter @portal/api db:export` / `db:import` were how the move was validated. |
 | **`preDeployCommand` is paid-plan only.** ([blueprint spec](https://render.com/docs/blueprint-spec.md)) | Migrations could not assume a pre-deploy hook, so `RUN_MIGRATIONS_ON_BOOT=1` runs them at startup — idempotent, tolerant of concurrent instances, and correct on both tiers. The pre-deploy command is documented in `render.yaml` for when the plan is upgraded. |
 | **Static-site rewrites may target a full external URL.** ([docs](https://render.com/docs/redirects-rewrites.md)) | Enables the same-origin API, which is what keeps session cookies first-party. Flagged as a first-deploy verification step (§4) precisely because it is load-bearing. |

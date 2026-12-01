@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { AppShell } from "./components/AppShell";
 import { ViewportDiag } from "./components/ViewportDiag";
+import { WakeNotice } from "./components/WakeNotice";
 import { DEFAULT_GAME, findGame, type GameMeta } from "./games/registry";
 import { authClient } from "./lib/auth-client";
 import { matchPath, usePath } from "./lib/router";
@@ -52,6 +53,9 @@ export default function App() {
   const routes = renderRoutes({ session, isPending, path });
   return (
     <>
+      {/* Above the routes: a cold start lands on whichever screen is first, and on
+          sign-in that is not inside AppShell. */}
+      <WakeNotice />
       {routes}
       <ViewportDiag />
     </>
