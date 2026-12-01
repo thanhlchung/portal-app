@@ -29,8 +29,9 @@
 // reserved around the collage frame and the game shell, which an installed app
 // needs, with v16; the colour swatches and the wheel on one line, with v17;
 // the collage frame fitted to the visual viewport, with v18; the admin users
-// screen and usage accounting, with v19).
-const VERSION = "v19";
+// screen and usage accounting, with v19; the users refresh button and a header
+// that keeps "Log out" on one line with three menus, with v20).
+const VERSION = "v20";
 const SHELL_CACHE = `portal-shell-${VERSION}`;
 const ASSET_CACHE = `portal-assets-${VERSION}`;
 

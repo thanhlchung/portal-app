@@ -274,6 +274,8 @@ body {
   border: 0;
   background: none;
   margin-left: auto;
+  /* Never two lines: with three menus the label was the first thing to wrap. */
+  white-space: nowrap;
   padding: 10px 8px;
   font-family: inherit;
   font-size: 14px;
@@ -290,8 +292,13 @@ body {
   background: var(--bg-sunken);
 }
 
-/* Below 360px the wordmark is the first thing to go: the menus matter more. */
-@media (max-width: 359px) {
+/*
+ * The wordmark is the first thing to go when the bar is tight: three menus plus
+ * "Log out" need the room, and the menu labels matter more than the brand. 480px
+ * rather than 360px because a zoomed page (Android Chrome remembers per-site
+ * zoom) has exactly the same problem at a wider layout width.
+ */
+@media (max-width: 479px) {
   .app-header--nav .brand-name {
     display: none;
   }
@@ -469,6 +476,21 @@ body {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+/* A screen head whose action sits beside the title rather than under it. */
+.screen-head--row {
+  flex-direction: row;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.screen-head-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .screen-title {

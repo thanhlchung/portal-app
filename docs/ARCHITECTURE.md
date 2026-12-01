@@ -533,6 +533,12 @@ Sorting is client-side (`apps/pwa/src/lib/user-sort.ts`) because the list is sma
 should be instant; the comparator is a pure function with its own tests, including the tie-break that
 keeps equal counts ordered by email whichever way the column is sorted.
 
+**Refresh is a button, not a poll.** Usage is recorded by *other people's* requests, so a list that is
+a few minutes stale is the normal case rather than a failure — and polling would wake a sleeping free
+instance for nobody's benefit. The button refetches the same query key, so React Query keeps the
+existing rows visible while the new ones land (no skeleton flash) and the label becomes
+"Refreshing…" with the control disabled until it settles, which also makes a double press harmless.
+
 ## 8. Platform constraints that shaped this design
 
 These are the findings that changed decisions, not decoration. Each one is why some obvious-looking choice above is not the choice made.

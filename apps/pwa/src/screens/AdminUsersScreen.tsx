@@ -41,15 +41,31 @@ export default function AdminUsersScreen() {
 
   return (
     <main className="screen">
-      <div className="screen-head">
-        <h1 className="screen-title">Users</h1>
-        <span className="screen-meta">
-          {usersQuery.isPending
-            ? "Loading…"
-            : refused
-              ? "Not available"
-              : `${users.length} ${users.length === 1 ? "account has" : "accounts have"} used the portal`}
-        </span>
+      <div className="screen-head screen-head--row">
+        <div className="screen-head-text">
+          <h1 className="screen-title">Users</h1>
+          <span className="screen-meta">
+            {usersQuery.isPending
+              ? "Loading…"
+              : refused
+                ? "Not available"
+                : `${users.length} ${users.length === 1 ? "account has" : "accounts have"} used the portal`}
+          </span>
+        </div>
+        {/*
+         * Always present, in every state — including the empty and the error ones:
+         * "who is on this list right now" is the question the screen answers, and
+         * usage is recorded by other people's requests, so a stale list is the
+         * normal case rather than a failure.
+         */}
+        <button
+          className="button button--compact"
+          type="button"
+          onClick={() => void usersQuery.refetch()}
+          disabled={usersQuery.isFetching}
+        >
+          {usersQuery.isFetching ? "Refreshing…" : "Refresh"}
+        </button>
       </div>
 
       {refused ? (
