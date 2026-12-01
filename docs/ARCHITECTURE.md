@@ -364,6 +364,17 @@ arcade shell reserves the same band (`.play`, which is `position: fixed` and ful
 with the band simulated at 81px — what the phone reports — the frame ends 81px above the viewport
 and the collage footer's bottom edge lands 16px inside it, where it was 65px under the bar before.
 
+**Two layout deviations from the app, both deliberate.** The first is the title row (the controls
+wrap to a second line rather than letting the title truncate, §5.6 of the port report). The second
+is the colour rows: the app puts the rainbow "any colour" swatch on its own line above the eight
+palette swatches, and this puts it at the end of the same line — `[palette…][wheel][none]`, reading
+left to right, in the text dialog's three colour rows and in both of the grid-appearance rows. It
+saves a row of height in the tallest dialogs in the app and puts every choice for one colour on one
+line. It is asserted in `texttest` and `appearancetest` (`rowShape`: eight swatches, then the wheel,
+then "none" where it applies, all on one line) rather than left to the stylesheet, because a reflow
+that drops the wheel onto a second line is exactly the kind of change nobody notices until someone
+screenshots it.
+
 The ported logic is ordinary TypeScript in `apps/pwa/src/collage/core/`, imported by nothing in
 the React app, so a future native shell or CLI renderer can reuse it unchanged.
 

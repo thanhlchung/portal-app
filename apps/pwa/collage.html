@@ -548,22 +548,27 @@
         font-size: 15px;
       }
       .section-head {
-        display: flex;
-        align-items: center;
-        gap: 6px;
-        margin-top: 14px;
+        margin: 14px 0 6px;
         font-size: 13px;
+        color: var(--text-primary);
       }
-      .section-head > span:first-child {
-        flex: 1 1 auto;
-      }
-      .head-actions {
+      /* One line per colour: the palette, then the rainbow "any colour" swatch, then "none" where
+         that applies — `[palette][wheel][none]`, reading left to right. The wheel used to sit on
+         its own line above the palette (as the app draws it); inline is what was asked for, and it
+         saves a row of height in the tallest dialog in the app. */
+      .swatch-line {
         display: flex;
+        flex-wrap: wrap;
         align-items: center;
         gap: 6px;
+      }
+      .swatch-line .custom-swatch,
+      .swatch-line .none-swatch {
+        /* Inline with the palette, so the 4px top margin that separated it from the label goes. */
+        margin: 0;
       }
       .style-label {
-        margin: 8px 0 0;
+        margin: 8px 0 6px;
         font-size: 15px;
         color: var(--text-primary);
       }
@@ -922,25 +927,28 @@
       <h2 id="appearanceTitle">Grid appearance</h2>
 
       <p class="style-label">Cell colour</p>
-      <!-- The "any colour" swatch sits on its own line under the label, as in the app. -->
-      <button
-        type="button"
-        class="custom-swatch"
-        data-custom="cell"
-        aria-label="Any cell colour"
-        title="Any colour"
-      ></button>
-      <div class="swatch-row" id="cellSwatches"></div>
+      <div class="swatch-line">
+        <div class="swatch-row" id="cellSwatches"></div>
+        <button
+          type="button"
+          class="custom-swatch"
+          data-custom="cell"
+          aria-label="Any cell colour"
+          title="Any colour"
+        ></button>
+      </div>
 
       <p class="style-label spaced">Border colour</p>
-      <button
-        type="button"
-        class="custom-swatch"
-        data-custom="border"
-        aria-label="Any border colour"
-        title="Any colour"
-      ></button>
-      <div class="swatch-row" id="borderSwatches"></div>
+      <div class="swatch-line">
+        <div class="swatch-row" id="borderSwatches"></div>
+        <button
+          type="button"
+          class="custom-swatch"
+          data-custom="border"
+          aria-label="Any border colour"
+          title="Any colour"
+        ></button>
+      </div>
 
       <div class="style-width-row">
         <span>Border width</span>
@@ -1039,34 +1047,30 @@
         <select id="textFont"></select>
       </label>
 
-      <div class="section-head">
-        <span>Text colour</span>
+      <p class="section-head">Text colour</p>
+      <div class="swatch-line">
+        <div class="swatch-row" id="textColourSwatches"></div>
         <button type="button" class="custom-swatch" data-custom="text" aria-label="Any colour" title="Any colour"></button>
       </div>
-      <div class="swatch-row" id="textColourSwatches"></div>
 
-      <div class="section-head">
-        <span>Background</span>
-        <span class="head-actions">
-          <button type="button" class="none-swatch" data-none="background" aria-label="No colour" title="No colour"></button>
-          <button type="button" class="custom-swatch" data-custom="background" aria-label="Any colour" title="Any colour"></button>
-        </span>
+      <p class="section-head">Background</p>
+      <div class="swatch-line">
+        <div class="swatch-row" id="textBackgroundSwatches"></div>
+        <button type="button" class="custom-swatch" data-custom="background" aria-label="Any colour" title="Any colour"></button>
+        <button type="button" class="none-swatch" data-none="background" aria-label="No colour" title="No colour"></button>
       </div>
-      <div class="swatch-row" id="textBackgroundSwatches"></div>
       <div class="opacity-row" id="backgroundOpacityRow">
         <span class="opacity-label">Opacity</span>
         <input type="range" id="backgroundOpacity" min="0" max="100" step="1" value="0" />
         <output id="backgroundOpacityValue">0%</output>
       </div>
 
-      <div class="section-head">
-        <span>Border</span>
-        <span class="head-actions">
-          <button type="button" class="none-swatch" data-none="border" aria-label="No colour" title="No colour"></button>
-          <button type="button" class="custom-swatch" data-custom="border" aria-label="Any colour" title="Any colour"></button>
-        </span>
+      <p class="section-head">Border</p>
+      <div class="swatch-line">
+        <div class="swatch-row" id="textBorderSwatches"></div>
+        <button type="button" class="custom-swatch" data-custom="border" aria-label="Any colour" title="Any colour"></button>
+        <button type="button" class="none-swatch" data-none="border" aria-label="No colour" title="No colour"></button>
       </div>
-      <div class="swatch-row" id="textBorderSwatches"></div>
       <div class="opacity-row" id="borderOpacityRow">
         <span class="opacity-label">Opacity</span>
         <input type="range" id="borderOpacity" min="0" max="100" step="1" value="0" />

@@ -1167,11 +1167,35 @@ export async function runTextTest(cm: Record<string, unknown>): Promise<void> {
     const buttons = document.querySelectorAll<HTMLButtonElement>(`#${containerId} button`);
     buttons[index]?.click();
   };
+  /**
+   * The shape of one colour row: the palette, then the rainbow "any colour" swatch, then "none"
+   * where that applies — one line, in that order.
+   *
+   * This is a product decision rather than a transcription (the app puts the wheel on its own line
+   * above the palette), so it is asserted rather than left to the stylesheet: a re-flow that drops
+   * the wheel onto a second line is exactly the kind of thing nobody notices until a screenshot.
+   */
+  const rowShape = (containerId: string): { palettes: number; after: string[]; singleLine: boolean } | null => {
+    const row = document.getElementById(containerId)?.closest('.swatch-line');
+    if (!row) return null;
+    const items = [...row.querySelectorAll('.swatch-row button, .custom-swatch, .none-swatch')];
+    const kindOf = (el: Element): string =>
+      el.classList.contains('custom-swatch') ? 'wheel' : el.classList.contains('none-swatch') ? 'none' : 'palette';
+    const tops = new Set(items.map((el) => Math.round(el.getBoundingClientRect().top)));
+    return {
+      palettes: items.filter((el) => kindOf(el) === 'palette').length,
+      after: items.filter((el) => kindOf(el) !== 'palette').map(kindOf),
+      singleLine: tops.size === 1,
+    };
+  };
 
   try {
     $<HTMLButtonElement>('addText').click();
     out.opensAsDialog = dialog.open;
     out.title = $('textTitle').textContent;
+    out.rowTextColour = rowShape('textColourSwatches');
+    out.rowBackground = rowShape('textBackgroundSwatches');
+    out.rowBorder = rowShape('textBorderSwatches');
     out.deleteHiddenForNew = $<HTMLButtonElement>('textDelete').hidden;
     out.defaultText = $<HTMLTextAreaElement>('textContent').value;
     out.defaultBold = $<HTMLInputElement>('textBold').checked;
@@ -1236,6 +1260,14 @@ export async function runTextTest(cm: Record<string, unknown>): Promise<void> {
       out.afterNoneDisabled === true &&
       out.afterNoneDimmed === true &&
       out.fiftyPercentLabel === '50%' &&
+      // One line each: eight palette swatches, then the wheel, then "none" for background/border.
+      (out.rowTextColour as { palettes: number; after: string[]; singleLine: boolean } | null)?.palettes === 8 &&
+      (out.rowTextColour as { after: string[] } | null)?.after.join() === 'wheel' &&
+      (out.rowTextColour as { singleLine: boolean } | null)?.singleLine === true &&
+      (out.rowBackground as { after: string[] } | null)?.after.join() === 'wheel,none' &&
+      (out.rowBackground as { singleLine: boolean } | null)?.singleLine === true &&
+      (out.rowBorder as { after: string[] } | null)?.after.join() === 'wheel,none' &&
+      (out.rowBorder as { singleLine: boolean } | null)?.singleLine === true &&
       out.dialogClosedOnOk === true &&
       out.createdText === 'Text' &&
       out.createdColourOpaque === true &&
@@ -2041,6 +2073,22 @@ export async function runAppearanceTest(cm: Record<string, unknown>): Promise<vo
     out.initialPixel = cornerPixel();
     $<HTMLButtonElement>('appearance').click();
     out.opensAsDialog = dialog.open;
+    // Same one-line rule as the text dialog: palette, then the rainbow swatch, nothing else.
+    const appearanceRow = (containerId: string): { palettes: number; after: string[]; singleLine: boolean } | null => {
+      const row = document.getElementById(containerId)?.closest('.swatch-line');
+      if (!row) return null;
+      const items = [...row.querySelectorAll('.swatch-row button, .custom-swatch, .none-swatch')];
+      const kindOf = (el: Element): string =>
+        el.classList.contains('custom-swatch') ? 'wheel' : el.classList.contains('none-swatch') ? 'none' : 'palette';
+      const tops = new Set(items.map((el) => Math.round(el.getBoundingClientRect().top)));
+      return {
+        palettes: items.filter((el) => kindOf(el) === 'palette').length,
+        after: items.filter((el) => kindOf(el) !== 'palette').map(kindOf),
+        singleLine: tops.size === 1,
+      };
+    };
+    out.rowCell = appearanceRow('cellSwatches');
+    out.rowBorder = appearanceRow('borderSwatches');
     out.initialWidthLabel = $('borderWidthValue').textContent;
     out.initialSliderValue = slider.value;
     // Scoped to this dialog: `.custom-swatch` also appears three times in the text dialog.
@@ -2099,6 +2147,11 @@ export async function runAppearanceTest(cm: Record<string, unknown>): Promise<vo
       out.initialWidthLabel === '2.0 dp' &&
       out.initialSliderValue === '4' &&
       out.rainbowSwatchCount === 2 &&
+      (out.rowCell as { palettes: number; after: string[]; singleLine: boolean } | null)?.palettes === 8 &&
+      (out.rowCell as { after: string[] } | null)?.after.join() === 'wheel' &&
+      (out.rowCell as { singleLine: boolean } | null)?.singleLine === true &&
+      (out.rowBorder as { after: string[] } | null)?.after.join() === 'wheel' &&
+      (out.rowBorder as { singleLine: boolean } | null)?.singleLine === true &&
       out.labelAtStep3 === '1.5 dp' &&
       out.labelAtStep8 === '4.0 dp' &&
       out.labelAtStep4 === '2.0 dp' &&

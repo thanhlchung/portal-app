@@ -27,8 +27,8 @@
 // state, which it had stopped rendering, with v14; the sample panel as the full
 // allocated estate, so zoom can fill the dialog, with v15; safe-area insets
 // reserved around the collage frame and the game shell, which an installed app
-// needs, with v16).
-const VERSION = "v16";
+// needs, with v16; the colour swatches and the wheel on one line, with v17).
+const VERSION = "v17";
 const SHELL_CACHE = `portal-shell-${VERSION}`;
 const ASSET_CACHE = `portal-assets-${VERSION}`;
 
