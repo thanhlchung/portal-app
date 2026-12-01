@@ -364,6 +364,30 @@ arcade shell reserves the same band (`.play`, which is `position: fixed` and ful
 with the band simulated at 81px — what the phone reports — the frame ends 81px above the viewport
 and the collage footer's bottom edge lands 16px inside it, where it was 65px under the bar before.
 
+**A layout viewport taller than the screen is a second, independent way to lose that footer.** The
+inset fix works in the installed app because standalone reports the navigation-bar inset. In an
+ordinary Chrome tab `env(safe-area-inset-bottom)` is 0 — there is no system bar to reserve, because
+Chrome normally keeps the page above it. But Chrome hides its own toolbar as soon as the page
+scrolls, and the layout viewport then grows to the whole window: a screen sized to `100dvh` is
+taller than what is on screen, the frame's bottom edge is off it, and the collage footer goes with it.
+Nothing in CSS reports that — `100dvh` simply says "the viewport", and it is not lying, the viewport
+really did grow.
+
+So the collage screen is fitted in script as well as in CSS: `document.documentElement` is made
+non-scrollable while it is open (nothing to scroll means no reason for the browser to hide its
+toolbar), the page is scrolled back to the top on mount, and the frame's height is clamped to
+`visualViewport.offsetTop + visualViewport.height` — the one quantity that means "what the user can
+actually see" in both cases — re-applied on `resize`, on `scroll` and on every `visualViewport`
+event. Verified by shrinking only the visual viewport (a page-scale factor of 1.2, the same mismatch
+from the frame's point of view): the frame clamped from 978px to 807px and the footer's bottom edge
+moved from 1008px — 155px below the visible area — to 837px, inside it.
+
+`?diag=1` on any portal URL renders a readout of exactly these numbers (layout viewport, visual
+viewport, insets, `dvh`/`svh`/`lvh`, the frame and the collage footer in page coordinates). It exists
+because a phone has no console, the failing case cannot be reproduced on the build machine, and an
+installed app and a browser tab report different viewports for the same screen — one screenshot of
+that panel ends the guessing.
+
 **Two layout deviations from the app, both deliberate.** The first is the title row (the controls
 wrap to a second line rather than letting the title truncate, §5.6 of the port report). The second
 is the colour rows: the app puts the rainbow "any colour" swatch on its own line above the eight

@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { AppShell } from "./components/AppShell";
+import { ViewportDiag } from "./components/ViewportDiag";
 import { DEFAULT_GAME, findGame, type GameMeta } from "./games/registry";
 import { authClient } from "./lib/auth-client";
 import { matchPath, usePath } from "./lib/router";
@@ -46,6 +47,25 @@ import SignInScreen from "./screens/SignInScreen";
 export default function App() {
   const { data: session, isPending } = authClient.useSession();
   const path = usePath();
+  // `?diag=1` renders a viewport readout above everything (see ViewportDiag).
+  const routes = renderRoutes({ session, isPending, path });
+  return (
+    <>
+      {routes}
+      <ViewportDiag />
+    </>
+  );
+}
+
+function renderRoutes({
+  session,
+  isPending,
+  path,
+}: {
+  session: ReturnType<typeof authClient.useSession>["data"];
+  isPending: boolean;
+  path: string;
+}) {
 
   // First paint after a cold launch: show the shell, not a spinner, so the app
   // never appears to flash or stall while the session is confirmed.
