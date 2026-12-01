@@ -313,6 +313,36 @@ export const shareInvite = pgTable(
 );
 
 /**
+ * How often each account has used the portal, and when last.
+ *
+ * One row per user, incremented by the API rather than counted from `session`:
+ * Better Auth deletes a session row on sign-out, so counting sessions would
+ * under-report exactly the people who tidy up after themselves. A "use" is a
+ * **visit** — the first authenticated request after at least
+ * `VISIT_WINDOW_MS` of quiet (see `src/usage.ts`) — which is why `useCount` is
+ * stored rather than derived: there is no other table whose rows mean that.
+ *
+ * `lastUsedAt` is written with the same upsert, so the admin list is one join
+ * and needs no scheduling.
+ */
+export const userUsage = pgTable(
+  "user_usage",
+  {
+    userId: text("userId")
+      .primaryKey()
+      .references(() => user.id, { onDelete: "cascade" }),
+    useCount: integer("useCount").notNull().default(0),
+    firstUsedAt: timestamp("firstUsedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    lastUsedAt: timestamp("lastUsedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [index("user_usage_lastUsedAt_idx").on(table.lastUsedAt)],
+);
+
+/**
  * Membership events — names, timestamps and kinds, never coordinates.
  *
  * This is what lets the owner answer "did Ana leave or was she removed?"
@@ -336,7 +366,7 @@ export const shareEvent = pgTable(
   (table) => [index("share_event_share_created_idx").on(table.shareId, table.createdAt)],
 );
 
-export const userRelations = relations(user, ({ many }) => ({
+export const userRelations = relations(user, ({ many, one }) => ({
   sessions: many(session),
   accounts: many(account),
   notes: many(note),
@@ -345,10 +375,15 @@ export const userRelations = relations(user, ({ many }) => ({
   sharesHosted: many(share),
   memberships: many(shareParticipant),
   shareEvents: many(shareEvent),
+  usage: one(userUsage),
 }));
 
 export const sessionRelations = relations(session, ({ one }) => ({
   user: one(user, { fields: [session.userId], references: [user.id] }),
+}));
+
+export const userUsageRelations = relations(userUsage, ({ one }) => ({
+  user: one(user, { fields: [userUsage.userId], references: [user.id] }),
 }));
 
 export const accountRelations = relations(account, ({ one }) => ({
@@ -400,6 +435,7 @@ export const schema = {
   shareParticipant,
   shareInvite,
   shareEvent,
+  userUsage,
   userRelations,
   sessionRelations,
   accountRelations,
@@ -410,4 +446,5 @@ export const schema = {
   shareParticipantRelations,
   shareInviteRelations,
   shareEventRelations,
+  userUsageRelations,
 };

@@ -57,6 +57,13 @@ services:
       - key: BETTER_AUTH_SECRET
         generateValue: true
 
+      # Optional: who may open /admin/users (comma-separated, case-insensitive).
+      # Unset, it defaults to the portal owner — thanh.l.chung@gmail.com — so a
+      # fresh deployment has an administrator without anyone having to remember
+      # this. Set it to an empty string to have no administrator at all.
+      # - key: ADMIN_EMAILS
+      #   sync: false
+
       # Set these in the Dashboard after the first deploy, once you know the
       # service URLs Render assigned (they can differ from the names here).
       - key: BETTER_AUTH_URL

@@ -36,6 +36,13 @@
       "when": 1795236807944,
       "tag": "0004_secret_domino",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796102761603,
+      "tag": "0005_nice_angel",
+      "breakpoints": true
     }
   ]
 }

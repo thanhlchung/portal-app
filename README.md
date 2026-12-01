@@ -60,6 +60,7 @@ button are always on screen:
 ```
 Games      → every game in the registry, plus the hub
 Utilities  → Notes, Live share, Collage maker
+Admin      → Users (only rendered for an admin)
 Log out    → always visible, on every screen including a game
 ```
 
@@ -71,6 +72,7 @@ Log out    → always visible, on every screen including a game
 | `/share/new` | Start a share: duration, people, consent, then location permission | Utilities |
 | `/share/<id>` | One share: list or map, pause/end/leave, invite links | Utilities |
 | `/join/<token>` | Single-use invite link — works signed out (sign in, then join) | Utilities |
+| `/admin/users` | **Management** — who has used the portal, how often, when last | Admin (owner only) |
 | `/play` | Games hub — one card per game, with your best and the top score | Games |
 | `/play/<slug>` | That game: `asteroids`, `space-invaders`, `tetris`, `connect4`, `pacman` | Games |
 | `/play/<slug>/scores` | That game's board — top 20 runs, or match records for a versus game | Games |
@@ -163,6 +165,28 @@ If you hear nothing at all: on iOS the hardware **silent switch mutes Web Audio*
 and there is no in-page workaround; on Android check the *media* volume, not the
 notification volume; and in-app browsers (Instagram, X, Facebook) can block audio
 outright. The confirmation beep is the fastest test of which case you are in.
+
+## Management (owner only)
+
+`/admin/users` lists **who has used the portal, how often, and when last** — three columns, each
+sortable (click to flip direction). It is behind an `Admin` top menu that only renders for an
+administrator, and behind a route that answers **`404`** to everyone else rather than `403`, so it
+never confirms that a management surface exists to someone who cannot use it.
+
+- **Who is an admin** is one list on the server: `ADMIN_EMAILS` (comma-separated, case-insensitive),
+  defaulting to `thanh.l.chung@gmail.com`. The client has no copy of that rule — `/api/me` returns
+  `isAdmin` and the menu hangs off it, so the item and the 404 cannot disagree.
+- **"Times used" counts visits, not requests.** A visit is the first authenticated request after 30
+  quiet minutes (`VISIT_WINDOW_MS` in `apps/api/src/usage.ts`), recorded in a `user_usage` row by the
+  same middleware that gates every authenticated route — so a new route cannot forget to account for
+  itself. Counting requests would be meaningless (a screen load is several), and counting `session`
+  rows would under-report, because Better Auth deletes a session on sign-out.
+- **Last used** is written by the same upsert, so the list is one join with no scheduler involved.
+- The list is read-only: no delete, no impersonation, no editing. Nothing else has been asked for.
+
+Tests: `apps/api/src/app.test.ts` covers the 404 for non-admins, the visit window (three requests =
+one visit, a later visit = two), and `/api/me`'s flag; `apps/pwa/src/lib/user-sort.test.ts` covers
+the ordering, including the tie-break that keeps the list stable.
 
 ## Collage maker
 

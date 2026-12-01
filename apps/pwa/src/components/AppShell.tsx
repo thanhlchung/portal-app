@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { useMe } from "../lib/me";
 import { TopNav } from "./TopNav";
 
 /**
@@ -14,9 +15,11 @@ import { TopNav } from "./TopNav";
  * is what keeps the playfield below the header instead of behind it.
  */
 export function AppShell({ children }: { children: ReactNode }) {
+  // The admin flag is the server's answer, asked once per session and cached.
+  const me = useMe();
   return (
     <div className="app">
-      <TopNav />
+      <TopNav isAdmin={me.data?.isAdmin ?? false} />
       {children}
     </div>
   );

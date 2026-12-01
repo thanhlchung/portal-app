@@ -1,12 +1,15 @@
 import { Hono, type MiddlewareHandler } from "hono";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
+import { isAdminEmail } from "./admin.js";
 import { getAuth } from "./auth.js";
 import { lastDeliveryOutcome, mailDeliveryMode } from "./mail.js";
+import { adminRoutes } from "./routes/admin.js";
 import { notesRoutes } from "./routes/notes.js";
 import { gamesRoutes, legacyScoresRoutes } from "./routes/scores.js";
 import { peopleRoutes, sharesRoutes } from "./routes/shares.js";
 import type { AppEnv } from "./types.js";
+import { recordUse } from "./usage.js";
 
 const allowedOrigins = (
   process.env.TRUSTED_ORIGINS ?? "http://localhost:5173,http://127.0.0.1:5173"
@@ -40,6 +43,16 @@ const requireSession: MiddlewareHandler<AppEnv> = async (c, next) => {
 
   c.set("user", result.user);
   c.set("session", result.session);
+
+  // Usage accounting rides on the gate every authenticated route already passes
+  // through, so it cannot be forgotten by a new route. `recordUse` de-duplicates
+  // a run of requests into one visit and never throws into the request path.
+  try {
+    await recordUse(result.user.id);
+  } catch (error) {
+    console.error("usage: could not record a visit", error);
+  }
+
   await next();
 };
 
@@ -80,6 +93,9 @@ export const app = new Hono<AppEnv>()
     const user = c.get("user");
     return c.json({
       user: { id: user.id, email: user.email, name: user.name, emailVerified: user.emailVerified },
+      // The client hangs the Admin menu off this rather than keeping its own copy
+      // of the admin rule; the routes below still enforce it themselves.
+      isAdmin: isAdminEmail(user.email),
     });
   })
 
@@ -92,7 +108,9 @@ export const app = new Hono<AppEnv>()
   // Live Share: time-boxed, consent-first location sharing sessions.
   .route("/api/shares", sharesRoutes)
   // People from past shares, for the one-tap repeat flow.
-  .route("/api/people", peopleRoutes);
+  .route("/api/people", peopleRoutes)
+  // Portal management: admin only, and a 404 to everyone else.
+  .route("/api/admin", adminRoutes);
 
 /**
  * The contract the PWA compiles against. `hc<AppType>()` turns this into a

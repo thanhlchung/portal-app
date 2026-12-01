@@ -744,3 +744,70 @@ describe("versus boards", () => {
     assert.ok((connect4?.you?.wins ?? 0) >= 1);
   });
 });
+
+describe("usage accounting", () => {
+  it("counts a visit, not every request", async () => {
+    const email = "visit-counter@example.com";
+    const cookie = await signIn(email);
+    // Three authenticated requests in a row are one visit.
+    for (let i = 0; i < 3; i += 1) await request("/api/notes", { cookie });
+
+    const admin = await signIn("thanh.l.chung@gmail.com");
+    const list = await request("/api/admin/users", { cookie: admin });
+    assert.equal(list.status, 200);
+    const { users } = (await list.json()) as {
+      users: { email: string; useCount: number; lastUsedAt: string; firstUsedAt: string }[];
+    };
+    const row = users.find((entry) => entry.email === email);
+    assert.ok(row, "the visitor should be listed");
+    assert.equal(row.useCount, 1, "three requests inside one window are one visit");
+    assert.ok(Date.parse(row.lastUsedAt) >= Date.parse(row.firstUsedAt));
+  });
+
+  it("counts a later visit separately", async () => {
+    const email = "second-visit@example.com";
+    const cookie = await signIn(email);
+    await request("/api/notes", { cookie });
+
+    const { resetUsageWindow } = await import("./usage.js");
+    const { recordUse } = await import("./usage.js");
+    // Simulate the window expiring without waiting 30 minutes.
+    const list = async () => {
+      const admin = await signIn("thanh.l.chung@gmail.com");
+      const response = await request("/api/admin/users", { cookie: admin });
+      return ((await response.json()) as { users: { email: string; useCount: number }[] }).users;
+    };
+    const before = (await list()).find((entry) => entry.email === email);
+    assert.equal(before?.useCount, 1);
+
+    const me = await request("/api/me", { cookie });
+    const userId = ((await me.json()) as { user: { id: string } }).user.id;
+    resetUsageWindow(userId);
+    await recordUse(userId, Date.now() + 31 * 60 * 1000);
+
+    const after = (await list()).find((entry) => entry.email === email);
+    assert.equal(after?.useCount, 2, "a visit after the window counts again");
+  });
+
+  it("is not visible to other users", async () => {
+    const cookie = await signIn("nosy@example.com");
+    const response = await request("/api/admin/users", { cookie });
+    // 404, not 403: the route must not confirm that a management surface exists.
+    assert.equal(response.status, 404);
+  });
+
+  it("rejects an unauthenticated request", async () => {
+    const response = await request("/api/admin/users");
+    assert.equal(response.status, 401);
+  });
+});
+
+describe("admin flag", () => {
+  it("marks the admin account and nobody else", async () => {
+    const admin = await request("/api/me", { cookie: await signIn("thanh.l.chung@gmail.com") });
+    assert.equal(((await admin.json()) as { isAdmin: boolean }).isAdmin, true);
+
+    const other = await request("/api/me", { cookie: await signIn("plain@example.com") });
+    assert.equal(((await other.json()) as { isAdmin: boolean }).isAdmin, false);
+  });
+});

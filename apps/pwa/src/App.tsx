@@ -5,6 +5,7 @@ import { DEFAULT_GAME, findGame, type GameMeta } from "./games/registry";
 import { authClient } from "./lib/auth-client";
 import { matchPath, usePath } from "./lib/router";
 import ActiveShareScreen from "./screens/ActiveShareScreen";
+import AdminUsersScreen from "./screens/AdminUsersScreen";
 import CollageScreen from "./screens/CollageScreen";
 import GameScoresScreen from "./screens/GameScoresScreen";
 import GamesLauncher, { RedirectTo } from "./screens/GamesLauncher";
@@ -118,6 +119,17 @@ function renderRoutes({
     return (
       <AppShell>
         <ActiveShareScreen shareId={shareMatch.id} />
+      </AppShell>
+    );
+  }
+
+  // Management. The screen renders whatever the API allows; a non-admin gets the
+  // API's 404 and an honest "not available" rather than a client-side guard that
+  // could drift from the server's rule.
+  if (path === "/admin" || path === "/admin/users") {
+    return (
+      <AppShell>
+        <AdminUsersScreen />
       </AppShell>
     );
   }

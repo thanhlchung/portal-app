@@ -505,6 +505,34 @@ Two things about it are worth keeping:
    chunk — for up to five minutes. Re-running minutes later read 1. A "deployed but nothing
    changed" report is a cache question first and a code question second.
 
+## 7d. Management: usage accounting and one admin rule
+
+The owner asked for a screen listing who has used the portal, how often and when last. Two design
+decisions shape it, and both are about *where the truth lives*.
+
+**Usage is recorded, not derived.** Nothing in the existing schema could answer "how many times has
+this person used the portal": `session` rows are deleted by Better Auth on sign-out, so counting them
+would under-report exactly the people who tidy up after themselves, and counting API requests would
+count a page load five times. So a `user_usage` row per account holds `useCount`, `firstUsedAt` and
+`lastUsedAt`, and a visit is defined as **the first authenticated request after 30 quiet minutes**
+(`VISIT_WINDOW_MS`). The counter rides on the middleware that already gates every authenticated
+route, so a new route cannot forget to account for itself; the de-duplication is answered from an
+in-process `Map` before it costs a query, and the write is `insert … on conflict do update`, which is
+also what maintains `lastUsedAt`. A restart only loses the window, which at worst counts one extra
+visit. A failed statistics write is logged and never fails the request — a usage counter must not be
+able to break a business operation.
+
+**The admin rule exists once, on the server.** `ADMIN_EMAILS` (default: the portal's owner) is read in
+`apps/api/src/admin.ts`; `/api/admin/users` compares against it and answers **`404`** to everyone else,
+deliberately not `403`, so the route does not confirm that a management surface exists to an account
+that cannot use it — the same reasoning the share routes use for another user's id. The client never
+holds a copy of the list: `/api/me` reports `isAdmin`, and the `Admin` menu hangs off that. A
+client-side email list would have been decoration, and worse, a second place for the rule to drift.
+
+Sorting is client-side (`apps/pwa/src/lib/user-sort.ts`) because the list is small and the interaction
+should be instant; the comparator is a pure function with its own tests, including the tie-break that
+keeps equal counts ordered by email whichever way the column is sorted.
+
 ## 8. Platform constraints that shaped this design
 
 These are the findings that changed decisions, not decoration. Each one is why some obvious-looking choice above is not the choice made.

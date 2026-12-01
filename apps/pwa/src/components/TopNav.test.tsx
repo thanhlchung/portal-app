@@ -15,14 +15,14 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
-import { TopNav, UTILITY_ITEMS, gameMenuItems, menuForPath } from "./TopNav";
+import { ADMIN_ITEMS, TopNav, UTILITY_ITEMS, gameMenuItems, menuForPath } from "./TopNav";
 import { games } from "../games/registry";
 
-function renderNav(): string {
+function renderNav({ isAdmin = false }: { isAdmin?: boolean } = {}): string {
   const client = new QueryClient();
   return renderToStaticMarkup(
     <QueryClientProvider client={client}>
-      <TopNav />
+      <TopNav isAdmin={isAdmin} />
     </QueryClientProvider>,
   );
 }
@@ -83,6 +83,28 @@ describe("top menus", () => {
     // Closed by default: nothing is expanded until the user opens it.
     assert.match(markup, /aria-expanded="false"/);
     assert.ok(!markup.includes('role="menuitem"'), "a menu panel rendered while closed");
+  });
+
+  it("hides the management menu from everyone who is not an admin", () => {
+    const markup = renderNav();
+    assert.ok(!markup.includes("Admin menu"), "a non-admin saw the Admin menu");
+    assert.ok(!markup.includes("/admin/users"), "a non-admin saw a link to the admin screen");
+  });
+
+  it("shows the management menu to an admin, with the users screen in it", () => {
+    const markup = renderNav({ isAdmin: true });
+    assert.match(markup, /Admin menu/);
+    // The item itself is in the panel, which only renders when opened; the menu
+    // button and its label are what a closed nav must still advertise.
+    assert.deepEqual(
+      ADMIN_ITEMS.map((item) => [item.label, item.to]),
+      [["Users", "/admin/users"]],
+    );
+  });
+
+  it("owns the admin route", () => {
+    assert.equal(menuForPath("/admin"), "admin");
+    assert.equal(menuForPath("/admin/users"), "admin");
   });
 
   it("renders the portal brand as the way home", () => {

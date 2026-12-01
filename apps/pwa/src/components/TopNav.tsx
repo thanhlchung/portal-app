@@ -19,7 +19,7 @@ import { linkProps, usePath } from "../lib/router";
  *   Utilities  notes, live location share, and the collage maker
  */
 
-export type TopMenuId = "games" | "utilities";
+export type TopMenuId = "games" | "utilities" | "admin";
 
 export interface TopMenuItem {
   /** What the row says. */
@@ -57,6 +57,7 @@ export function gameMenuItems(): TopMenuItem[] {
 /** Which top-level menu owns a path. Unknown paths belong to no menu. */
 export function menuForPath(path: string): TopMenuId | null {
   if (path === "/play" || path.startsWith("/play/")) return "games";
+  if (path === "/admin" || path.startsWith("/admin/")) return "admin";
   if (path === "/" || path === "/scores" || path === "/share" || path.startsWith("/share/")) {
     return "utilities";
   }
@@ -64,7 +65,19 @@ export function menuForPath(path: string): TopMenuId | null {
   return null;
 }
 
-export function TopNav() {
+/**
+ * The management menu, shown only to an admin.
+ *
+ * `isAdmin` comes from `/api/me`, so the item and the 404 that guards
+ * `/admin/users` cannot disagree. It is a third top-level menu rather than an
+ * entry under Utilities: it is not a utility, and hiding it from everyone else is
+ * exactly the point.
+ */
+export const ADMIN_ITEMS: readonly TopMenuItem[] = [
+  { label: "Users", to: "/admin/users", hint: "Who has used the portal, and when" },
+];
+
+export function TopNav({ isAdmin = false }: { isAdmin?: boolean }) {
   const path = usePath();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState<TopMenuId | null>(null);
@@ -139,6 +152,17 @@ export function TopNav() {
           onToggle={() => setOpen((current) => (current === "utilities" ? null : "utilities"))}
           onDismiss={() => setOpen(null)}
         />
+        {isAdmin ? (
+          <TopMenu
+            id="admin"
+            label="Admin"
+            items={ADMIN_ITEMS}
+            isActive={active === "admin"}
+            open={open === "admin"}
+            onToggle={() => setOpen((current) => (current === "admin" ? null : "admin"))}
+            onDismiss={() => setOpen(null)}
+          />
+        ) : null}
       </nav>
 
       <button
