@@ -11,11 +11,11 @@ Audience: whoever has to build, operate, and pay for this.
 | Question | Decision |
 | --- | --- |
 | How do users get the app? | A **PWA** — one responsive web app, installed to the home screen on iOS and Android. No app store, no native binaries. |
-| What does Render host? | Three resources: a **static site** (the app), a **web service** (the API), a **Render Postgres** database. |
+| What does Render host? | Two resources: a **static site** (the app) and a **web service** (the API). The database is **Neon**, deliberately outside Render. |
 | Language / framework | **TypeScript everywhere**: React 19 + Vite 8 for the client, **Hono** on Node for the API, **Drizzle** for SQL. |
 | Authentication | **Better Auth** with the **email-OTP** plugin. Six-digit code, no passwords, no OAuth. |
-| Persistence | **Postgres** (Render-managed in production, embedded PGlite in development) with SQL migrations. |
-| Cost | **$0** to prototype; **~$13/month** for a deployment you would let real users touch. |
+| Persistence | **Postgres** (Neon in production, embedded PGlite in development) with SQL migrations. |
+| Cost | **$0** to prototype; **~$7/month** for a deployment you would let real users touch. |
 
 The important consequence: **there is no app binary**. "Shipping" is a `git push`, and every user is on the new version within one launch. The price of that is a ceiling on some native capabilities — enumerated honestly in §8.
 
@@ -104,9 +104,9 @@ portal-app/
                                                    │ private network
                                                    ▼
                                       ┌──────────────────────────┐
-                                      │ Render Postgres          │
+                                      │ Neon Postgres            │
                                       │ user, session, account,  │
-                                      │ verification, note       │
+                                      │ verification, note …     │
                                       └──────────────────────────┘
                                                    │
                                       outbound HTTPS only
@@ -186,7 +186,7 @@ score         (id uuid, game, userId→user, playerName, score, level, createdAt
 
 **Migrations are reviewed SQL in git.** `drizzle-kit generate` emits plain `.sql` from the typed schema; those files are committed, so schema changes show up in code review and production changes are never a surprise `db push`.
 
-**Two drivers, one schema.** `DATABASE_URL` unset → embedded **PGlite**, a real Postgres 18 compiled to WebAssembly, persisted under `apps/api/.pglite`. Set → `node-postgres` against Render Postgres. Both run the same migration files. This is why `pnpm dev` works on a fresh machine with no database installed and no cloud account, and why local dev cannot silently diverge in dialect or SQL semantics.
+**Two drivers, one schema.** `DATABASE_URL` unset → embedded **PGlite**, a real Postgres 18 compiled to WebAssembly, persisted under `apps/api/.pglite`. Set → `node-postgres` against the managed Postgres (Neon in production). Both run the same migration files. This is why `pnpm dev` works on a fresh machine with no database installed and no cloud account, and why local dev cannot silently diverge in dialect or SQL semantics.
 
 **Deletes cascade.** Removing a user removes their sessions, notes and scores — `onDelete: "cascade"` in the schema, so an account deletion is one statement rather than a cleanup job.
 
@@ -547,7 +547,7 @@ These are the findings that changed decisions, not decoration. Each one is why s
 | --- | --- |
 | **Render blocks outbound SMTP**: port 25 for all services, and **465/587 as well on free instances**. ([docs](https://render.com/docs/free.md)) | No nodemailer. Email goes out over **Resend's HTTPS API**. An SMTP client would pass locally and fail in production — the worst kind of bug. |
 | **Free web services spin down after 15 min idle, and take about a minute to come back.** ([docs](https://render.com/docs/free.md)) | For a *native* app this would be fatal: the first request of a session would stall ~50s. For this PWA it is survivable — the shell is a free static site that never sleeps — but a **paid instance is the recommendation** the moment anyone real uses it. The sign-in request is the first API call a new user makes, which is exactly the wrong one to make cold. |
-| **Free Render Postgres expires 30 days after creation** (14-day grace, then deleted; no backups; one free database per workspace). ([docs](https://render.com/docs/free.md)) | Free tier is for prototypes only. `render.yaml` carries `plan: free` **with a comment saying so**. Critically, **after expiry the database is inaccessible — the grace period exists only to upgrade**, so data must be exported before the expiry date. Moving to a *permanent* free Postgres (Neon) removes the treadmill; `pnpm --filter @portal/api db:export` / `db:import` do the migration. |
+| **Free Render Postgres expires 30 days after creation** (14-day grace, then deleted; no backups; one free database per workspace). ([docs](https://render.com/docs/free.md)) | Free tier is for prototypes only. Critically, **after expiry the database is inaccessible — the grace period exists only to upgrade**, so data must be exported before the expiry date. **Taken seriously: the portal moved to Neon's free tier and the Render database was deleted on 2026-12-01.** `render.yaml` now declares no database at all, so a Blueprint sync cannot bring one back; `pnpm --filter @portal/api db:export` / `db:import` were how the move was validated. |
 | **`preDeployCommand` is paid-plan only.** ([blueprint spec](https://render.com/docs/blueprint-spec.md)) | Migrations could not assume a pre-deploy hook, so `RUN_MIGRATIONS_ON_BOOT=1` runs them at startup — idempotent, tolerant of concurrent instances, and correct on both tiers. The pre-deploy command is documented in `render.yaml` for when the plan is upgraded. |
 | **Static-site rewrites may target a full external URL.** ([docs](https://render.com/docs/redirects-rewrites.md)) | Enables the same-origin API, which is what keeps session cookies first-party. Flagged as a first-deploy verification step (§4) precisely because it is load-bearing. |
 | **iOS evicts script-writable storage after ~7 days of non-use** unless installed. | The local cache is an accelerator with a `buster` version, never the source of truth. All state lives in Postgres. |
@@ -565,11 +565,11 @@ These are the findings that changed decisions, not decoration. Each one is why s
 | --- | --- | --- |
 | Static site | **$0** (always, CDN + TLS included) | $0 |
 | Web service | **$0** free — *spins down, 750 hrs/month* | **$7/mo** (`0.5c-512mb`) |
-| Postgres | **$0** free — *expires in 30 days* | **$6/mo** (`0.1c-256mb`) |
+| Postgres | **$0** — Neon free tier, outside Render | Neon free tier (paid tiers exist; not needed here) |
 | Workspace plan | Hobby **$0** | Hobby $0 / Pro $25 (compliance features) |
 | Email | Resend free: **100/day**, 3 domains | Resend Pro from $20/mo |
 | App stores | **$0** — no store, no developer accounts | $0 |
-| **Total** | **$0** | **~$13/month** |
+| **Total** | **$0** | **~$7/month** |
 
 Compare honestly: a React Native or Flutter app would add $99/year for the Apple Developer Program, a Mac (or an EAS subscription, [$19–199/mo](https://expo.dev/pricing)) for iOS builds, and review latency on every release.
 
@@ -642,8 +642,10 @@ The other axis — leaving Render — is cheap too. It is a Node process, a Post
 ### Verified on a live Render deployment
 
 Deployed 2026-11-18: static site `portal-pwa.onrender.com`, API
-`portal-api-7i3v.onrender.com`, Postgres `portal-db` (free plan, expires
-**2026-12-18**). Each item below was executed against the real URLs:
+`portal-api-7i3v.onrender.com`, and originally a Render Postgres `portal-db` —
+**since deleted**, the app now runs on Neon (branch `production`), because the
+free database expires 30 days after creation and the move was made before it did.
+Each item below was executed against the real URLs:
 
 - **`/api/*` rewrite proxies correctly** — `POST` with a JSON body through the
   static site's origin returned `200 {"success":true}`; methods and bodies
@@ -654,10 +656,11 @@ Deployed 2026-11-18: static site `portal-pwa.onrender.com`, API
 - **Email-code sign-in works end to end** — code read from the service logs,
   exchanged for a session, `/api/me` returned the user.
 - **The auth gate holds** — `/api/notes` returns `401` without the cookie.
-- **Data is in Render Postgres, not local** — the note and the session survived
+- **Data is in managed Postgres, not local** — the note and the session survived
   a **redeploy**, which wipes Render's ephemeral filesystem. This is the decisive
   test that `DATABASE_URL` was wired and boot migrations ran (`database schema up
-  to date` in the logs).
+  to date` in the logs). Re-run after the move to Neon: the same test, same
+  result.
 - **Cross-user isolation in production** — a second account saw an empty list,
   and `PATCH`/`DELETE` against the first user's note id both returned `404`.
 - **Static-site behaviour** — SPA fallback serves the shell for deep paths;
@@ -717,6 +720,11 @@ agrees with itself — that is the one class of check this device cannot provide
    fix is now in `render.yaml`.
 
 ### Leaving the platform's free database without losing data
+
+> **Done.** The portal moved to Neon and `portal-db` was deleted on 2026-12-01, a
+> fortnight before it would have expired. The notes below are the record of how the
+> move was validated — worth keeping, because the same reasoning applies to any hosted
+> Postgres with an expiry date.
 
 Free Render Postgres expires 30 days after creation, offers **no backups**, and only
 **one free database may exist per workspace** — so a "restore into a new trial database"

@@ -1,7 +1,7 @@
 # Portal
 
 A phone-first **PWA** backed by a **Render** deployment: React + Vite client, Hono API,
-Render Postgres, and passwordless sign-in with a six-digit code emailed to the user.
+Postgres on **Neon**, and passwordless sign-in with a six-digit code emailed to the user.
 
 The reasoning behind every choice — including what this architecture cannot do — is in
 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
@@ -14,8 +14,8 @@ The reasoning behind every choice — including what this architecture cannot do
 | --- | --- |
 | App (open on a phone) | <https://portal-pwa.onrender.com> |
 | API | <https://portal-api-7i3v.onrender.com/api/health> |
-| Plan | free — API sleeps after 15 min idle (~1 min to wake) |
-| Database | free Render Postgres, **expires 2026-12-18** |
+| Plan | free — API sleeps after 15 min idle (~30 s to wake) |
+| Database | **Neon**, branch `production` (free tier; not Render Postgres — see below) |
 
 Sign-in codes are emailed via Resend from `login@tempgps.com`, on a domain verified in Resend
 (SPF/DKIM/DMARC published at Amazon Route 53), so any valid address can sign in — not just the
@@ -253,15 +253,17 @@ render.yaml   API + Postgres + static site, as code
 
 ## Deploying
 
-`render.yaml` defines all three Render resources. Push to a repo, then **New → Blueprint** in
-Render. Two values must be set in the Dashboard after the first deploy
-(`BETTER_AUTH_URL`, `TRUSTED_ORIGINS`), and the static site's `/api/*` rewrite must point at
-the API's actual hostname. The full runbook — including the two things worth verifying before
+`render.yaml` defines the two Render resources (API + static site) — **no database**, on purpose.
+Push to a repo, then **New → Blueprint** in Render. Values that must be set in the Dashboard after
+the first deploy: `BETTER_AUTH_URL`, `TRUSTED_ORIGINS`, `RESEND_API_KEY`, `MAIL_FROM`, and the two
+Neon URLs (`DATABASE_URL` pooled, `DATABASE_URL_UNPOOLED` direct). The static site's `/api/*`
+rewrite must point at the API's actual hostname. The full runbook — including the two things worth verifying before
 real users touch it — is in [§10 of the architecture doc](docs/ARCHITECTURE.md#10-runbook).
 
-Costs: **$0** to prototype, **~$13/month** for a deployment with a paid API instance
-($7) and a non-expiring Postgres ($6). The free tiers spin down and expire — that is stated
-plainly in `render.yaml` next to the settings.
+Costs: **$0** to prototype, **~$7/month** for a deployment with a paid API instance — the
+database is Neon's free tier, outside Render, so there is no database line to pay for and nothing
+that expires. Render's own free Postgres was deleted once the app moved: it expires 30 days after
+creation, keeps no backups, and allows one per workspace.
 
 The collage maker needs **no new Render resource**: it ships inside the same static site as a
 second HTML entry, so it is CDN-served, never sleeps, and costs nothing extra.

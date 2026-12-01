@@ -1,16 +1,21 @@
-# Render Blueprint — one API service, one database, one static site.
+# Render Blueprint — one API service and one static site.
 #
 # Deploy with: Dashboard -> New -> Blueprint -> pick this repo.
-# Render reads this file and creates all three resources in one pass.
+#
+# **There is no database here, on purpose.** The database lives on Neon (branch
+# `production` of the project in `.neon`), because Render's free Postgres expires
+# 30 days after creation, keeps no backups, and is limited to one per workspace —
+# a treadmill that a prototype cannot stay on. The original Render Postgres
+# (`portal-db`) was deleted once the app was moved, so `DATABASE_URL` points at
+# Neon and is configured in the Dashboard, not created from this file.
 #
 # Costs at the time of writing (Render pricing page):
-#   web service   free  = $0    (spins down after 15 min idle, ~50s cold start)
+#   web service   free  = $0    (spins down after 15 min idle, ~30s cold start)
 #                 0.5c-512mb = $7/month   <- recommended for anything real
-#   postgres      free  = $0    (expires 30 days after creation, no backups)
-#                 0.1c-256mb = $6/month  <- recommended
 #   static site   always $0
+#   database      on Neon's free tier, outside Render entirely
 #
-# So a prototype is free, and a real deployment is ~$13/month.
+# So a prototype is free, and a real deployment is ~$7/month.
 
 services:
   # ---------------------------------------------------------------- API
@@ -48,10 +53,14 @@ services:
       # (512 MB on the free plan).
       - key: NODE_OPTIONS
         value: --max-old-space-size=320
+      # Neon. Both are required: the app runs the pooled URL (PgBouncer-friendly)
+      # while migrations need the direct one, and using the pooled URL for schema
+      # work fails in ways that never mention pooling. Set them in the Dashboard
+      # after the first deploy — `neon deploy` writes them to .env.local locally.
       - key: DATABASE_URL
-        fromDatabase:
-          name: portal-db
-          property: connectionString
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
 
       # Signing key for session cookies. Generated once, stored by Render.
       - key: BETTER_AUTH_SECRET
@@ -163,11 +172,3 @@ services:
       - path: /join/*
         name: Cache-Control
         value: no-store
-
-databases:
-  - name: portal-db
-    # `free` expires 30 days after creation and cannot be backed up. Move to
-    # `0.1c-256mb` ($6/month) as soon as real data matters.
-    plan: free
-    postgresMajorVersion: "18"
-    region: oregon
