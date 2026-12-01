@@ -351,6 +351,19 @@ The costs are honest ones: one extra document fetch on first visit (a 22 KB gzip
 the frame boundary, and a service-worker special case so an offline navigation to `/collage.html`
 is never answered with the portal shell — which would render the portal inside its own frame.
 
+**One more thing the frame boundary costs: the safe-area insets.** `env(safe-area-inset-*)` belongs
+to the *top-level* viewport; inside an iframe it evaluates to 0. The portal's own screens pad for the
+home indicator, and the collage maker's stylesheet does too — but in the frame that padding resolved
+to nothing, and because the portal pads the top of its header and not the bottom of the frame, the
+iframe ran to the very bottom of the screen. In a browser tab that is invisible (Chrome's own UI
+keeps the page above the system bars). **In the installed app it was not**: Android draws the app
+under the navigation bar, so the collage maker's footer — Undo, Zoom, Export — sat behind the system
+bar, untappable, with the gesture hint and everything above it perfectly visible. The portal now
+reserves `env(safe-area-inset-*)` on its side of the frame boundary (`.collage-screen`), and the
+arcade shell reserves the same band (`.play`, which is `position: fixed` and full-bleed). Measured
+with the band simulated at 81px — what the phone reports — the frame ends 81px above the viewport
+and the collage footer's bottom edge lands 16px inside it, where it was 65px under the bar before.
+
 The ported logic is ordinary TypeScript in `apps/pwa/src/collage/core/`, imported by nothing in
 the React app, so a future native shell or CLI renderer can reuse it unchanged.
 

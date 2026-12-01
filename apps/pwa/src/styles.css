@@ -326,16 +326,25 @@ body {
 /* ---------- collage maker (an embedded document) ---------- */
 
 /*
- * The collage maker is its own document (see screens/CollageScreen.tsx). It
- * pads for its own safe areas and draws edge to edge, so the portal gives it
- * the frame and nothing else — no margin, no scroll container. The dark
- * background matches the app's canvas colour, so a slow first paint is not a
- * white flash.
+ * The collage maker is its own document (see screens/CollageScreen.tsx), so the
+ * portal gives it the frame and nothing else — no margin, no scroll container.
+ * The dark background matches the app's canvas colour, so a slow first paint is
+ * not a white flash.
+ *
+ * It reserves the safe-area insets **on this side of the frame boundary**,
+ * because `env(safe-area-inset-*)` is 0 inside an iframe: the insets belong to
+ * the top-level viewport, and a nested document cannot see them. Without this,
+ * an installed (standalone) app lets the frame run to the bottom of the screen,
+ * and the collage maker's own footer — Undo / Zoom / Export — sits under the
+ * system navigation bar where it cannot be tapped. In a browser tab the insets
+ * are 0 and this costs nothing.
  */
 .collage-screen {
   flex: 1;
   display: flex;
   min-height: 0;
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
   background: #0e1016;
 }
 
@@ -885,9 +894,12 @@ body {
      measured from its own canvas rect, so engines resize into the smaller box
      without knowing this exists. */
   top: var(--topnav-h);
-  right: 0;
-  bottom: 0;
-  left: 0;
+  /* The same safe-area reservation as the collage frame: an installed app draws
+     under the system bars, and the on-screen controls live at the bottom of
+     this box. */
+  right: env(safe-area-inset-right, 0px);
+  bottom: env(safe-area-inset-bottom, 0px);
+  left: env(safe-area-inset-left, 0px);
   overflow: hidden;
   background: linear-gradient(#05070c, #070b12);
   color: #d6f5e3;

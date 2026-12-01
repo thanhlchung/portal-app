@@ -25,8 +25,10 @@
 // and the collage maker with v12; the colour picker's fit-to-frame layout and an
 // error surface inside the collage document with v13; the colour dialog's closed
 // state, which it had stopped rendering, with v14; the sample panel as the full
-// allocated estate, so zoom can fill the dialog, with v15).
-const VERSION = "v15";
+// allocated estate, so zoom can fill the dialog, with v15; safe-area insets
+// reserved around the collage frame and the game shell, which an installed app
+// needs, with v16).
+const VERSION = "v16";
 const SHELL_CACHE = `portal-shell-${VERSION}`;
 const ASSET_CACHE = `portal-assets-${VERSION}`;
 
