@@ -32,8 +32,9 @@
 // screen and usage accounting, with v19; the users refresh button and a header
 // that keeps "Log out" on one line with three menus, with v20; the "Starting the
 // server" notice for a cold start, with v21; the Share portal screen with its
-// own QR encoder, with v22).
-const VERSION = "v22";
+// own QR encoder, with v22; the merge-size badge on large merge drags, with
+// v23).
+const VERSION = "v23";
 const SHELL_CACHE = `portal-shell-${VERSION}`;
 const ASSET_CACHE = `portal-assets-${VERSION}`;
 

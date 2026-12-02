@@ -885,6 +885,162 @@ export async function runMergeTest(cm: Record<string, unknown>): Promise<void> {
  * five presets that write into the width field, a typed width that clears the preset selection, a
  * live summary of the resulting size and format, and only the format remembered between openings.
  */
+/**
+ * The merge-size badge: a highlight bigger than 4 cells in either direction shows its
+ * dimensions in the middle, and the label is gone the moment the merge is committed.
+ *
+ * Checked on pixels, not on state: the badge is drawn by the gesture overlay, and an
+ * assertion about the frame would pass even if nothing reached the canvas — the mistake
+ * this port has already made three times.
+ */
+export async function runMergeSizeTest(cm: Record<string, unknown>): Promise<void> {
+  (cm as unknown as { resetStyleForTests?: () => void }).resetStyleForTests?.();
+  const out: Record<string, unknown> = {};
+  const pre = document.createElement('pre');
+  pre.id = 'mergesize';
+  pre.style.cssText = 'position:fixed;left:0;bottom:0;font-size:8px;color:#0f0;opacity:0.01;margin:0';
+  const flush = (): void => {
+    pre.textContent = `MERGESIZE ${JSON.stringify(out)}`;
+  };
+
+  const probe = cm as unknown as {
+    editor: { reset(rows: number, cols: number): void; state: { partition: { rows: number; cols: number } } };
+    relayout(): void;
+    renderNow(): void;
+    geometry(): { gridLeft: number; gridTop: number; cellSize: number };
+    machine: { getMode(): string };
+  };
+  const canvas = document.getElementById('canvas') as HTMLCanvasElement;
+  const ctx = canvas.getContext('2d') as CanvasRenderingContext2D;
+
+  /** Accent-coloured pixels — the badge — in a window at the centre of a cell rectangle. */
+  const accentPixelsAt = (left: number, top: number, width: number, height: number): number => {
+    const ratio = canvas.width / canvas.getBoundingClientRect().width;
+    const centreX = Math.floor((left + width / 2) * ratio);
+    const centreY = Math.floor((top + height / 2) * ratio);
+    const halfWidth = Math.floor(Math.min(width * 0.4, 60) * ratio);
+    const halfHeight = Math.floor(Math.min(height * 0.4, 16) * ratio);
+    const data = ctx.getImageData(
+      centreX - halfWidth,
+      centreY - halfHeight,
+      halfWidth * 2,
+      halfHeight * 2,
+    ).data;
+    let count = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      // The accent is #7E8CFF; the translucent preview fill over the tile is far paler.
+      if (Math.abs(data[i]! - 0x7e) < 18 && Math.abs(data[i + 1]! - 0x8c) < 18 && Math.abs(data[i + 2]! - 0xff) < 18) {
+        count += 1;
+      }
+    }
+    return count;
+  };
+
+  /**
+   * Drag from one cell to another with one finger and leave it down.
+   *
+   * Viewport coordinates, because the adapter subtracts the canvas rect from each
+   * event; and an intermediate move, because a single jump lands before the machine
+   * has left its tap slop.
+   */
+  const drag = (fromColumn: number, toColumn: number): { left: number; top: number; width: number; height: number } => {
+    const geometry = probe.geometry();
+    const rect = canvas.getBoundingClientRect();
+    const at = (column: number, row: number): { x: number; y: number } => ({
+      x: rect.left + geometry.gridLeft + (column + 0.5) * geometry.cellSize,
+      y: rect.top + geometry.gridTop + (row + 0.5) * geometry.cellSize,
+    });
+    const start = at(fromColumn, 0);
+    const end = at(toColumn, 0);
+    const fire = (type: string, point: { x: number; y: number }): void => {
+      canvas.dispatchEvent(
+        new PointerEvent(type, {
+          pointerId: 501,
+          pointerType: 'touch',
+          isPrimary: true,
+          clientX: point.x,
+          clientY: point.y,
+          bubbles: true,
+          cancelable: true,
+        }),
+      );
+      probe.renderNow();
+    };
+    fire('pointerdown', start);
+    fire('pointermove', { x: start.x + 20, y: start.y + 20 });
+    fire('pointermove', end);
+    return {
+      left: geometry.gridLeft + Math.min(fromColumn, toColumn) * geometry.cellSize,
+      top: geometry.gridTop,
+      width: Math.abs(toColumn - fromColumn) * geometry.cellSize + geometry.cellSize,
+      height: geometry.cellSize,
+    };
+  };
+
+  const release = (column: number, row = 0): void => {
+    const geometry = probe.geometry();
+    const rect = canvas.getBoundingClientRect();
+    canvas.dispatchEvent(
+      new PointerEvent('pointerup', {
+        pointerId: 501,
+        pointerType: 'touch',
+        isPrimary: true,
+        clientX: rect.left + geometry.gridLeft + (column + 0.5) * geometry.cellSize,
+        clientY: rect.top + geometry.gridTop + (row + 0.5) * geometry.cellSize,
+        bubbles: true,
+        cancelable: true,
+      }),
+    );
+    probe.renderNow();
+  };
+
+  try {
+    // A grid wide enough to drag more than four cells across.
+    probe.editor.reset(2, 6);
+    probe.relayout();
+    out.grid = `${probe.editor.state.partition.rows}x${probe.editor.state.partition.cols}`;
+    flush();
+
+    // ---- a five-column drag: the badge is expected
+    const wide = drag(0, 4);
+    out.wideMode = probe.machine.getMode();
+    out.badgePixelsWhileDragging = accentPixelsAt(wide.left, wide.top, wide.width, wide.height);
+    flush();
+    // Releasing commits the merge; the highlight and its badge must both go.
+    release(4);
+    out.colSpanAfterMerge = probe.editor.state.partition.rows;
+    out.badgePixelsAfterRelease = accentPixelsAt(wide.left, wide.top, wide.width, wide.height);
+    out.mergedSpan = (() => {
+      const region = probe.editor.state.partition as unknown as {
+        regionAt(row: number, col: number): { rowSpan: number; colSpan: number };
+      };
+      return region.regionAt(0, 0).colSpan;
+    })();
+    flush();
+
+    // ---- a two-column drag: no badge, so the threshold is doing something
+    probe.editor.reset(2, 6);
+    probe.relayout();
+    const narrow = drag(0, 1);
+    out.narrowBadgePixels = accentPixelsAt(narrow.left, narrow.top, narrow.width, narrow.height);
+    release(1);
+    flush();
+
+    out.ok =
+      out.badgePixelsWhileDragging !== undefined &&
+      (out.badgePixelsWhileDragging as number) > 200 &&
+      (out.badgePixelsAfterRelease as number) < 20 &&
+      (out.narrowBadgePixels as number) < 20 &&
+      out.mergedSpan === 5;
+  } catch (error) {
+    out.ok = false;
+    out.error = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  } finally {
+    flush();
+    document.body.append(pre);
+  }
+}
+
 export async function runDialogTest(cm: Record<string, unknown>): Promise<void> {
   const out: Record<string, unknown> = {};
   const pre = document.createElement('pre');

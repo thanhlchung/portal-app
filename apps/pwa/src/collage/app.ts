@@ -51,6 +51,8 @@ const PALETTE = {
   previewFill: 'rgba(126, 140, 255, 0.36)',
   textPrimary: '#E9ECF5',
   textSecondary: '#8C93A8',
+  /** `preview_label_text`: the text on an accent badge over the grid preview. */
+  previewLabelText: '#0B0D14',
 };
 
 // endregion
@@ -474,6 +476,12 @@ function drawGestureOverlay(
         ctx.fillStyle = PALETTE.previewFill;
         ctx.fillRect(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top);
         strokeDashedRect(ctx, rect, accent, 1.5 * pxPerDp);
+        // A big merge is hard to judge by eye, so it says how big it is — in the middle
+        // of the highlight, and only while the gesture is live: the frame is not passed
+        // to the export path, and it disappears the moment the merge is committed.
+        if (preview.rowSpan > MERGE_SIZE_LABEL_THRESHOLD || preview.colSpan > MERGE_SIZE_LABEL_THRESHOLD) {
+          drawMergeSizeBadge(ctx, rect, preview.rowSpan, preview.colSpan);
+        }
       }
     }
   }
@@ -537,6 +545,57 @@ function drawGestureOverlay(
     strokeRect(ctx, outline, accent, 1 * pxPerDp);
     ctx.restore();
   }
+}
+
+/**
+ * Beyond this many cells in either direction, a merge says its size while it is being
+ * dragged. Four is the point where counting cells on a phone stops being reliable.
+ */
+const MERGE_SIZE_LABEL_THRESHOLD = 4;
+
+/**
+ * The dimensions of the highlighted merge, centred on it: `5 × 2` (rows × columns, the
+ * order every other size in this app uses).
+ *
+ * Accent pill with dark bold text, as the app draws its preview label — over a photo
+ * the translucent preview fill alone gives nothing to read against.
+ */
+function drawMergeSizeBadge(
+  ctx: CanvasRenderingContext2D,
+  rect: { left: number; top: number; right: number; bottom: number },
+  rowSpan: number,
+  colSpan: number,
+): void {
+  const width = rect.right - rect.left;
+  const height = rect.bottom - rect.top;
+  if (width < 24 || height < 24) return;
+
+  const label = `${rowSpan} \u00d7 ${colSpan}`;
+  // Sized from the region, so it fits the highlight at any zoom or export scale,
+  // and capped so a very large merge does not shout.
+  const fontSize = Math.max(11, Math.min(22, Math.min(width, height) * 0.16));
+
+  ctx.save();
+  ctx.font = `700 ${fontSize}px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif`;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  const padH = fontSize * 0.7;
+  const padV = fontSize * 0.34;
+  const pillWidth = ctx.measureText(label).width + padH * 2;
+  const pillHeight = fontSize + padV * 2;
+  // Too small to hold the badge: better to draw nothing than to spill over the edge
+  // of the highlight it describes.
+  if (pillWidth <= width - 8 && pillHeight <= height - 8) {
+    const centreX = (rect.left + rect.right) / 2;
+    const centreY = (rect.top + rect.bottom) / 2;
+    ctx.fillStyle = PALETTE.accent;
+    roundRect(ctx, centreX - pillWidth / 2, centreY - pillHeight / 2, pillWidth, pillHeight, pillHeight / 2);
+    ctx.fill();
+    ctx.fillStyle = PALETTE.previewLabelText;
+    ctx.fillText(label, centreX, centreY);
+  }
+  ctx.restore();
 }
 
 function strokeDashedRect(
@@ -2512,6 +2571,7 @@ interface CollageChecks {
   runClicktest(cm: Record<string, unknown>): Promise<void>;
   runExportShot(cm: Record<string, unknown>): Promise<void>;
   runMergeTest(cm: Record<string, unknown>): Promise<void>;
+  runMergeSizeTest(cm: Record<string, unknown>): Promise<void>;
   runDialogTest(cm: Record<string, unknown>): Promise<void>;
   runDialogShot(cm: Record<string, unknown>): Promise<void>;
   runLayoutProbe(cm: Record<string, unknown>): Promise<void>;
@@ -2533,7 +2593,7 @@ const CHECK_NAMES = [
   'autotest', 'domtest', 'clicktest', 'gridsizetest', 'gridsizeshot',
   'appearancetest', 'appearanceshot', 'samplegesturetest', 'colourtest', 'colourshot',
   'textoutlinetest', 'textrotateshot', 'texttwistshot', 'textdragtest', 'texttest', 'textshot',
-  'layout', 'dialogshot', 'dialogtest', 'mergetest', 'exportshot', 'dragshot',
+  'layout', 'dialogshot', 'dialogtest', 'mergetest', 'mergesizetest', 'exportshot', 'dragshot',
 ] as const;
 
 const checkParams = new URLSearchParams(location.search);
@@ -2565,6 +2625,7 @@ if (requestedChecks.length > 0 && loadChecks) {
         case 'dialogshot': await checks.runDialogShot(probe); break;
         case 'dialogtest': await checks.runDialogTest(probe); break;
         case 'mergetest': await checks.runMergeTest(probe); break;
+        case 'mergesizetest': await checks.runMergeSizeTest(probe); break;
         case 'exportshot': await checks.runExportShot(probe); break;
         case 'dragshot': await checks.runDragShot(probe); break;
       }

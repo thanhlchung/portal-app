@@ -388,6 +388,17 @@ because a phone has no console, the failing case cannot be reproduced on the bui
 installed app and a browser tab report different viewports for the same screen — one screenshot of
 that panel ends the guessing.
 
+**One addition the app does not have.** While a merge drag is live and the highlight is
+bigger than four cells in either direction, the region shows its dimensions in the middle
+— `2 × 6`, rows × columns like every other size in this app — on an accent badge, and the
+label disappears the moment the merge is committed. Counting cells on a phone stops being
+reliable past about four, and a merge is irreversible enough (undo aside) that the size is
+worth stating before the finger lifts. It is drawn by the gesture overlay, so it exists
+only while the gesture does: the overlay is fed a `GestureFrame`, and the export path has
+none. `?mergesizetest=1` asserts it on pixels — accent pixels at the region's centre while
+dragging (934), none after release, none for a two-column drag — rather than on the frame,
+because an assertion about state would pass even if nothing reached the canvas.
+
 **Two layout deviations from the app, both deliberate.** The first is the title row (the controls
 wrap to a second line rather than letting the title truncate, §5.6 of the port report). The second
 is the colour rows: the app puts the rainbow "any colour" swatch on its own line above the eight
