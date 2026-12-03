@@ -83,6 +83,14 @@ export const games: readonly GameMeta[] = [
     controls: "Arrow keys or the d-pad",
     Component: lazy(() => import("./pacman/Game")),
   },
+  {
+    slug: "snake",
+    kind: "score",
+    title: "Snake",
+    blurb: "The arcade classic: eat the apples, grow, and never bite your own tail.",
+    controls: "Arrow keys, WASD or the d-pad",
+    Component: lazy(() => import("./snake/Game")),
+  },
 ];
 
 export function findGame(slug: string | undefined): GameMeta | undefined {

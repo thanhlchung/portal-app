@@ -1992,8 +1992,11 @@ body {
   transition: transform 0.05s ease, background 0.1s ease, border-color 0.1s ease;
 }
 
-/* Pac-Man: a 3x2 d-pad, the shape the original used on touch screens. */
-.pac-pad {
+/* Pac-Man and Snake: the same 3x2 d-pad, the shape both originals used on touch
+   screens. Each game keeps its own area class names, so the CSS stays readable
+   next to the definition that produces those names. */
+.pac-pad,
+.snake-pad {
   display: grid;
   grid-template-columns: repeat(3, 68px);
   grid-template-rows: repeat(2, 56px);
@@ -2002,7 +2005,8 @@ body {
   pointer-events: none;
 }
 
-.pac-pad .pad-button {
+.pac-pad .pad-button,
+.snake-pad .pad-button {
   pointer-events: auto;
 }
 
@@ -2022,6 +2026,26 @@ body {
 }
 
 .pac-right {
+  grid-column: 3;
+  grid-row: 2;
+}
+
+.snake-up {
+  grid-column: 2;
+  grid-row: 1;
+}
+
+.snake-left {
+  grid-column: 1;
+  grid-row: 2;
+}
+
+.snake-down {
+  grid-column: 2;
+  grid-row: 2;
+}
+
+.snake-right {
   grid-column: 3;
   grid-row: 2;
 }

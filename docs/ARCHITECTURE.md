@@ -764,7 +764,7 @@ emailed-code flow — no mocks, no session injected:
 - **The header is on every signed-in screen** — notes, games hub, a game, a game's board, the
   share hub and the collage maker all render both menus and `Log out`.
 - **The menus contain what they should.** Games: `All games, Asteroids, Space Invaders, Tetris,
-  Connect 4, Pac-Man`. Utilities: `Notes → /`, `Live share → /share`, `Collage maker →
+  Connect 4, Pac-Man, Snake`. Utilities: `Notes → /`, `Live share → /share`, `Collage maker →
   /utilities/collage`.
 - **A game does not cover the menus.** The playfield's top edge measured exactly the header's
   bottom edge (47 px), and the header was still the element on top at the tap point.

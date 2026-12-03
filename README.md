@@ -75,14 +75,14 @@ Log out    → always visible, on every screen including a game
 | `/join/<token>` | Single-use invite link — works signed out (sign in, then join) | Utilities |
 | `/admin/users` | **Management** — who has used the portal, how often, when last | Admin (owner only) |
 | `/play` | Games hub — one card per game, with your best and the top score | Games |
-| `/play/<slug>` | That game: `asteroids`, `space-invaders`, `tetris`, `connect4`, `pacman` | Games |
+| `/play/<slug>` | That game: `asteroids`, `space-invaders`, `tetris`, `connect4`, `pacman`, `snake` | Games |
 | `/play/<slug>/scores` | That game's board — top 20 runs, or match records for a versus game | Games |
 | `/scores` | Legacy alias → the default game's board (bookmarks, cached shells) | Games |
 
 The split is a product rule rather than an arrangement of the code, so it is data
 (`apps/pwa/src/components/TopNav.tsx`) and it is tested (`TopNav.test.tsx`): Utilities must list
 exactly notes, live share and the collage maker, and Games must list every registered game. A
-sixth game therefore cannot ship without appearing in the menu.
+seventh game therefore cannot ship without appearing in the menu.
 
 `AppShell` renders that header for every signed-in route, so a screen supplies only its
 `<main>`. The game shell is full-bleed and `position: fixed`; it starts below the header rather
@@ -135,7 +135,7 @@ two kinds of result, and they do not share a table or a route:
 ```
 GET  /api/games                  → { games: [{ slug, kind, top, you }] }   the hub, one card per game
 
-score games (asteroids, space-invaders, tetris)
+score games (asteroids, space-invaders, tetris, pacman, snake)
 GET  /api/games/<slug>/scores    → { game, kind: "score", scores: [{ id, playerName, score, level, createdAt, isYou }], you: { score, level, createdAt, rank } | null }
 POST /api/games/<slug>/scores    → { game, score: { …entry }, rank }        body: { score, level, playerName? }
 

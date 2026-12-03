@@ -25,6 +25,7 @@ export const GAMES = {
   tetris: "score",
   connect4: "versus",
   pacman: "score",
+  snake: "score",
 } as const;
 
 export type GameKind = (typeof GAMES)[GameSlug];
