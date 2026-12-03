@@ -780,6 +780,33 @@ emailed-code flow — no mocks, no session injected:
 long-press), iOS Safari inside the iframe, and HEIC decoding. A synthetic pointer stream always
 agrees with itself — that is the one class of check this device cannot provide.
 
+### Verified in a real browser for Snake
+
+The same harness (`dsh-drive/cdp.mjs`), same viewport and dpr 2.8, same real emailed-code
+sign-in, against the local stack. It reads the canvas' pixels rather than trusting a screenshot,
+so "the engine drew something" is a measurement:
+
+- **The hub lists six games**, Snake among them, with its blurb and control line.
+- **The field draws**: 1,500 accent-green pixels and 237 apple-red pixels on a 20×20 board whose
+  grid, frame and pulsing apple are all visible in the screenshot; the per-frame pixel census
+  changes between samples, so the loop is running.
+- **Keyboard steering ends the run at the wall**, the game-over panel reports `LEVEL 1`, and the
+  score saves: `Saved as SNK91 — rank #1`, then the board and the hub card both show it.
+- **A touch tap on the d-pad turns the snake** (mint centroid moves down the board), which is the
+  one control path the DOM cannot fake through `.click()`.
+- **The board is not under the d-pad.** `.play-controls` is a 130 px overlay at the bottom of the
+  playfield; the first screenshot showed the bottom two rows behind the buttons, which is why the
+  engine now fits its field into the area above it (`CONTROLS_RESERVE`).
+- **The live deployment serves it.** The static site's shell bundle carries the `snake` registry
+  entry and references its lazy chunk; `/assets/Game-C6v5sK85.js` returns the game from the CDN;
+  `/play/snake` resolves to the shell; `/sw.js` is v24; and `portal-api` is running this commit
+  (checked through `GET /v1/services/{id}/deploys`, with `/api/health` answering `{"ok":true}`).
+
+**Not claimed:** the signed-in flow *on the live site*. Production mail goes to the account
+owner's inbox, which this machine cannot read, so the live check stops at "the right artifacts
+are served and the right commit is running" — the interaction checks above ran against the same
+code locally.
+
 ### Four things only a real deploy could reveal
 
 1. **Service hostnames get a suffix.** `portal-api` was taken, so Render
