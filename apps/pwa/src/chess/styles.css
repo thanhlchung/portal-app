@@ -4228,3 +4228,79 @@ body {
   border-color: var(--accent);
   background: var(--accent-soft);
 }
+
+/* Step-through controls inside the coach explanation, for readers who do not
+   parse SAN: the four controls move the same board as the Solution tab. */
+.explanation-step {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+}
+
+.explanation-step-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.explanation-step-count {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.explanation-controls {
+  display: flex;
+  gap: 4px;
+}
+
+.step-button {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px 5px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--text);
+  font-size: 0.68rem;
+  font-weight: 650;
+}
+
+.step-button svg {
+  width: 13px;
+  height: 13px;
+  flex: none;
+}
+
+.step-button:hover:not(:disabled) {
+  background: var(--bg-sunken);
+}
+
+.step-button:disabled {
+  opacity: 0.42;
+}
+
+.explanation-current {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  font-size: 0.72rem;
+}
+
+.explanation-current strong {
+  font-family: var(--font-display);
+  font-size: 0.85rem;
+  font-weight: 650;
+}

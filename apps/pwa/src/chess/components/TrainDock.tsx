@@ -445,6 +445,10 @@ export function ReviewDock({
                   {...(result.bestEvalCp !== undefined ? { bestEvalCp: result.bestEvalCp } : {})}
                   {...(result.wrongEvalCp !== undefined ? { wrongEvalCp: result.wrongEvalCp } : {})}
                   {...(primaryTheme ? { theme: primaryTheme } : {})}
+                  onStep={onStep}
+                  reviewIndex={reviewIndex}
+                  lastIndex={lastIndex}
+                  currentMove={current?.move?.san ?? "Starting position"}
                 />
               )}
             </div>

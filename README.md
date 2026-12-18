@@ -37,9 +37,12 @@ verified against production.
 FR-7 coach explanations are deployed (commit `01186f1`; the grounded-square-reference fallback fix is `a34f0fa`). The live API reports
 `explanation: { mode: "llm", model: "deepseek-flash" }`; `/api/chess/explain` is present and
 returns 401 without a session; and the production Neon database has the `chess_explanation`,
-`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v28. A direct
-DeepSeek call succeeded; the authenticated live explanation still needs a signed-in browser check.
-Without a key the same route deliberately falls back to the deterministic template.
+`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v29. A direct
+DeepSeek call succeeded. The owner confirmed the authenticated live path in Chrome: the review
+shows **AI coach · cached** with a grounded explanation. The explanation section now also has
+First / Previous / Next / Last controls that step the same board, for readers who do not parse SAN;
+worker v29 carries them. Without a key the same route deliberately falls back to the deterministic
+template.
 
 ---
 
@@ -279,7 +282,9 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   lines. Without a key, a provider failure, or an exhausted budget it returns a deterministic
   template. Explanations are cached globally per position/question, helpful/not-quite votes are
   stored per user, and a monthly provider spend ceiling (default $5) is reserved before each call.
-  The response carries its source; the UI labels AI versus template answers.
+  The response carries its source; the UI labels AI versus template answers. The explanation
+  section also has First / Previous / Next / Last step controls, with the current move shown, so
+  the board can be followed without reading chess notation.
 - **One portal account.** `/api/chess/profile` stores one JSONB document per user. The sync
   bridge uploads changes, reconciles a new device against the server copy, and asks which copy to
   keep when both have genuinely different progress. Signing out of the portal clears the chess
@@ -302,7 +307,8 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   an import, real Stockfish analysis and the Personal mode. Provider fetching is unit-tested for
   Lichess/Chess.com normalization and 429 backoff; explanation tests cover legal-line grounding,
   invented-move fallback, caching, voting, the rendered prompt and the budget ceiling. The
-  explanation UI was also browser-checked through the template path. The original full chess
+  explanation UI and its new step-through controls were browser-checked through the template path
+  at the device's 512 dp width. The original full chess
   browser suite was not moved wholesale; the source and its feature-level checks remain in
   `~/chess`.
 
@@ -310,7 +316,7 @@ same Neon/Postgres database; it has no second account system, OTP service or API
 
 ![Importing Lichess games in the chess settings tab](/docs/screenshots/chess-stage4-import.png)
 
-![Requesting a coach explanation in the chess review](/docs/screenshots/chess-explanation.png)
+![Requesting a coach explanation and stepping through the line](/docs/screenshots/chess-explanation.png)
 
 ## Commands
 

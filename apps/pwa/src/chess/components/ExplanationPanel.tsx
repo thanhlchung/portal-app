@@ -1,5 +1,11 @@
 import { useState } from "react";
 import {
+  IconChevronLeft,
+  IconChevronRight,
+  IconSkipBack,
+  IconSkipForward,
+} from "./Icons";
+import {
   explainPosition,
   voteExplanation,
   type ExplanationRequest,
@@ -7,7 +13,12 @@ import {
   type ExplanationVotes,
 } from "../lib/portalApi";
 
-interface ExplanationPanelProps extends ExplanationRequest {}
+interface ExplanationPanelProps extends ExplanationRequest {
+  onStep?: (index: number) => void;
+  reviewIndex?: number;
+  lastIndex?: number;
+  currentMove?: string;
+}
 
 function fallbackNote(
   reason: ExplanationResponse["fallbackReason"],
@@ -38,12 +49,84 @@ function fallbackNote(
   return "This answer came from the deterministic template, not an AI model.";
 }
 
+function ExplanationStepNavigation({
+  onStep,
+  at,
+  lastIndex,
+  currentMove,
+}: {
+  onStep: (index: number) => void;
+  at: number;
+  lastIndex: number;
+  currentMove?: string;
+}) {
+  const counts = at < 0 || at > lastIndex;
+  if (counts) return null;
+  return (
+    <div className="explanation-step">
+      <div className="explanation-step-head">
+        <span className="eyebrow">Step through the line</span>
+        <span className="explanation-step-count">
+          {at} / {lastIndex}
+        </span>
+      </div>
+      <div className="explanation-controls" role="group" aria-label="Step through the stored solution">
+        <button
+          type="button"
+          className="step-button"
+          onClick={() => onStep(0)}
+          disabled={at === 0}
+          aria-label="First position"
+        >
+          <IconSkipBack />
+          <span>First</span>
+        </button>
+        <button
+          type="button"
+          className="step-button"
+          onClick={() => onStep(at - 1)}
+          disabled={at === 0}
+          aria-label="Previous move"
+        >
+          <IconChevronLeft />
+          <span>Previous</span>
+        </button>
+        <button
+          type="button"
+          className="step-button"
+          onClick={() => onStep(at + 1)}
+          disabled={at === lastIndex}
+          aria-label="Next move"
+        >
+          <IconChevronRight />
+          <span>Next</span>
+        </button>
+        <button
+          type="button"
+          className="step-button"
+          onClick={() => onStep(lastIndex)}
+          disabled={at === lastIndex}
+          aria-label="Last position"
+        >
+          <IconSkipForward />
+          <span>Last</span>
+        </button>
+      </div>
+      <p className="explanation-current">
+        <span className="eyebrow">Board</span>
+        <strong>{currentMove ?? "Starting position"}</strong>
+      </p>
+    </div>
+  );
+}
+
 /**
  * Requested-on-demand coach explanation. The server decides whether the answer
  * came from a grounded LLM or the deterministic template; the badge always
  * tells the user which one they received.
  */
 export function ExplanationPanel(props: ExplanationPanelProps) {
+  const { onStep, reviewIndex, lastIndex, currentMove, ...explanationRequest } = props;
   const [result, setResult] = useState<ExplanationResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [voting, setVoting] = useState(false);
@@ -53,7 +136,7 @@ export function ExplanationPanel(props: ExplanationPanelProps) {
     setLoading(true);
     setError(null);
     try {
-      setResult(await explainPosition(props));
+      setResult(await explainPosition(explanationRequest));
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "The coach could not answer right now.");
     } finally {
@@ -77,6 +160,15 @@ export function ExplanationPanel(props: ExplanationPanelProps) {
 
   return (
     <section className="explanation-panel" aria-label="Coach explanation">
+      {onStep && reviewIndex !== undefined && lastIndex !== undefined && (
+        <ExplanationStepNavigation
+          onStep={onStep}
+          at={reviewIndex}
+          lastIndex={lastIndex}
+          currentMove={currentMove}
+        />
+      )}
+
       {!result && (
         <button
           type="button"
