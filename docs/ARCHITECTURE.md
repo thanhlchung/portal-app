@@ -845,7 +845,7 @@ Render pipeline. Verified against the live URLs:
   `/engine/stockfish.wasm.js` all return 200.
 - `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
   `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
-- `/sw.js` is v26 and lists `/chess.html` as a second document.
+- `/sw.js` is v27 after the FR-7 deploy and lists `/chess.html` as a second document.
 - The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
   `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
   remain healthy.
@@ -853,6 +853,22 @@ Render pipeline. Verified against the live URLs:
 - **Not yet verified live:** an authenticated import and generated personal puzzle, because that
   needs a real Resend code and there is no mailbox in this environment. The local API used the
   same provider endpoints and the local browser smoke ran the same Stockfish/UI path.
+
+### Coach explanations deployment (verified 2026-12-18)
+
+Commit `01186f1` added FR-7 and was deployed through the same pipeline. Verified live:
+
+- `/api/config` reports `"explanation":{"mode":"llm","model":"deepseek-flash"}`, so the Render
+  API has a provider key and is not in template mode. A direct `deepseek-flash` completion with
+  `thinking: {"type":"disabled"}` returned the expected content.
+- The new routes exist: unauthenticated `/api/chess/explain` and `/api/chess/profile` both return
+  `401`; `/api/health` and the portal rewrite remain healthy.
+- `/sw.js` is v27 and the new hashed chess chunk is served.
+- Production Neon contains `chess_explanation`, `chess_explanation_vote` and `chess_llm_usage`,
+  so migration `0007_chess_explanations.sql` ran on boot.
+- **Not yet verified live:** an authenticated explanation request from the portal UI. That needs
+  a signed-in browser session and a real sign-in code; the server route, provider call, cache,
+  votes and budget are covered by local API tests and the template UI by a browser check.
 
 ### Verified in a real browser for the two top menus and the collage maker
 

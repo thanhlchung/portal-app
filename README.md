@@ -15,6 +15,7 @@ The reasoning behind every choice — including what this architecture cannot do
 | --- | --- |
 | App (open on a phone) | <https://portal-pwa.onrender.com> |
 | Chess trainer | <https://portal-pwa.onrender.com/utilities/chess> |
+| Coach explanations | `/api/chess/explain` (live mode: DeepSeek `deepseek-flash`) |
 | API | <https://portal-api-7i3v.onrender.com/api/health> |
 | Plan | free — API sleeps after 15 min idle (~30 s to wake) |
 | Database | **Neon**, branch `production` (free tier; not Render Postgres — see below) |
@@ -33,9 +34,12 @@ service worker. The public/static/API/migration layer was verified on 18 Dec 202
 authenticated import and personal-puzzle flow still needs a sign-in with a real emailed code to be
 verified against production.
 
-The FR-7 coach explanation feature in this repository is not yet deployed. The live API has no
-`EXPLANATION_LLM_API_KEY` configured, so the first deploy of it will use the deterministic template
-fallback until a key is added in Render.
+FR-7 coach explanations are deployed (commit `01186f1`). The live API reports
+`explanation: { mode: "llm", model: "deepseek-flash" }`; `/api/chess/explain` is present and
+returns 401 without a session; and the production Neon database has the `chess_explanation`,
+`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v27. A direct
+DeepSeek call succeeded; the authenticated live explanation still needs a signed-in browser check.
+Without a key the same route deliberately falls back to the deterministic template.
 
 ---
 
