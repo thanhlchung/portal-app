@@ -571,6 +571,18 @@ before the mistake using the engine's principal variation as the solution. The p
 ply before the mistake with the opponent's last move as the SolverSession setup, so it reuses the
 existing solver format. Theme tags are heuristic and marked as estimates.
 
+FR-7 adds requested coach explanations. The client sends the puzzle FEN, stored UCI line, the
+player's wrong move and the engine refutation line/PV plus evaluations to `POST /api/chess/explain`.
+The API replays every move with chess.js, derives the allowed SAN vocabulary, builds a tightly
+constrained OpenAI-compatible chat prompt, and rejects any model answer that names a move outside
+those legal lines or is shorter than two sentences. The result is cached globally by a hash of the
+position, question, line, evaluations, model and prompt version. Votes are per user. Before a paid
+call the API reserves the worst-case input+output token cost against a monthly ledger using a
+conditional upsert, then reconciles the reservation with reported usage; if no key is configured,
+the provider fails, the answer is invalid, or the budget is exhausted, the deterministic template
+is returned. The API never exposes the key; `/api/config` only advertises template vs LLM mode.
+
+The profile gains an import state (linked accounts, queued games, personal puzzles), a Personal
 The profile gains an import state (linked accounts, queued games, personal puzzles), a Personal
 training mode, and a configurable `weakThemeShare` (default 0.4). The weakness tab combines
 training misses with imported blunder themes, and reads phases and time pressure from the personal

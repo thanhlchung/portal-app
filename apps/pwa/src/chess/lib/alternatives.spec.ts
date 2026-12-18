@@ -69,6 +69,23 @@ describe("checkAlternative", () => {
     expect(result).toMatchObject({ accepted: true, beforeCp: 200, afterCp: 150 });
   });
 
+  it("returns the engine refutation line for a rejected move", async () => {
+    const evaluate = vi
+      .fn()
+      .mockResolvedValueOnce(score({ sideToMove: "w", value: 300, pv: ["d2d4", "e5"] }))
+      .mockResolvedValueOnce(
+        score({ sideToMove: "b", value: 800, bestMove: "d8h4", pv: ["d8h4", "e1f2"] }),
+      );
+    const result = await checkAlternative({
+      beforeFen,
+      afterFen,
+      solverColor: "w",
+      checkmate: false,
+      evaluator: { evaluate },
+    });
+    expect(result.refutation).toEqual(["d8h4", "e1f2"]);
+  });
+
   it("fails closed when the engine cannot evaluate", async () => {
     const result = await checkAlternative({
       beforeFen,

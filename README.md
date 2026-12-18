@@ -29,9 +29,13 @@ the `/api/*` rewrite destination must be copied from the API's real hostname.
 
 The chess trainer is deployed at `/utilities/chess`. Its `0006_chess_profile.sql` migration is
 applied in Neon; the static site serves the chess document, puzzle data, Stockfish engine and
-service worker v26. The public/static/API/migration layer was verified on 18 Dec 2026; the
+service worker. The public/static/API/migration layer was verified on 18 Dec 2026; the
 authenticated import and personal-puzzle flow still needs a sign-in with a real emailed code to be
 verified against production.
+
+The FR-7 coach explanation feature in this repository is not yet deployed. The live API has no
+`EXPLANATION_LLM_API_KEY` configured, so the first deploy of it will use the deterministic template
+fallback until a key is added in Render.
 
 ---
 
@@ -160,6 +164,9 @@ PUT  /api/chess/profile              → { profile, updatedAt }      body: { pro
 DELETE /api/chess/profile            → 204                         removes only the caller's chess data
 POST /api/chess/import               → { platform, username, games, fetchedAt }
                                       body: { platform, username, max? }  public rated standard games
+POST /api/chess/explain              → { key, explanation, source, model, cached, votes }
+                                      body: { puzzleId, kind, fen, solverColor, solution, wrongMove?, refutation?, bestEvalCp?, wrongEvalCp?, theme? }
+POST /api/chess/explain/vote         → { helpful, unhelpful, vote }  body: { key, vote }
 ```
 
 All require a session. An unknown slug is a `404`, not a new empty board — the server validates
@@ -261,6 +268,14 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   middlegame and endgame, and flagged for time pressure. Weak-theme selection now includes
   imported blunder themes, and the share of mixed practice reserved for weak themes is configurable
   (default 40%).
+- **Coach explanations (FR-7):** the review's Details tab can request a 2–4 sentence explanation of
+  the key idea or the player's rejected move. The portal API replays and validates the position,
+  stored line, wrong move and engine refutation, sends only the legal move vocabulary to an
+  OpenAI-compatible server-side LLM, and rejects any answer that names a move outside the validated
+  lines. Without a key, a provider failure, or an exhausted budget it returns a deterministic
+  template. Explanations are cached globally per position/question, helpful/not-quite votes are
+  stored per user, and a monthly provider spend ceiling (default $5) is reserved before each call.
+  The response carries its source; the UI labels AI versus template answers.
 - **One portal account.** `/api/chess/profile` stores one JSONB document per user. The sync
   bridge uploads changes, reconciles a new device against the server copy, and asks which copy to
   keep when both have genuinely different progress. Signing out of the portal clears the chess
@@ -278,10 +293,12 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   is GPL). The module's license and notices are in `apps/pwa/src/chess/`, and the engine's are in
   `apps/pwa/public/engine/COPYING.txt`. The portal itself has no declared license, so incorporating
   this module is a licensing decision the repository owner should make before distributing it.
-- **Tests:** the chess core's 56 tests, its 55 PWA tests, the `/api/chess/profile` and
-  `/api/chess/import` integration tests, and the portal's chess browser smoke cover the port; the
-  smoke now includes an import, real Stockfish analysis and the Personal mode. Provider fetching
-  is unit-tested for Lichess/Chess.com normalization and 429 backoff. The original full chess
+- **Tests:** the chess core's 56 tests, its 56 PWA tests, the API profile/import/explanation
+  integration tests, and the portal's chess browser smoke cover the port; the smoke now includes
+  an import, real Stockfish analysis and the Personal mode. Provider fetching is unit-tested for
+  Lichess/Chess.com normalization and 429 backoff; explanation tests cover legal-line grounding,
+  invented-move fallback, caching, voting, the rendered prompt and the budget ceiling. The
+  explanation UI was also browser-checked through the template path. The original full chess
   browser suite was not moved wholesale; the source and its feature-level checks remain in
   `~/chess`.
 
@@ -289,13 +306,15 @@ same Neon/Postgres database; it has no second account system, OTP service or API
 
 ![Importing Lichess games in the chess settings tab](/docs/screenshots/chess-stage4-import.png)
 
+![Requesting a coach explanation in the chess review](/docs/screenshots/chess-explanation.png)
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | API (watch mode) + PWA dev server together |
 | `pnpm dev:api` / `pnpm dev:pwa` | Run one side only |
-| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 collage-maker port tests + 55 chess PWA tests + 56 chess-core tests |
+| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 collage-maker port tests + 56 chess PWA tests + 56 chess-core tests |
 | `pnpm typecheck` | Typecheck every package |
 | `pnpm build` | Production PWA build, including the chess second document |
 | `pnpm --filter @portal/pwa test:chess` | Only the ported chess PWA unit tests |

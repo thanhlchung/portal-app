@@ -4,6 +4,31 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { getDb, schema } from "../db/index.js";
 import { ChessImportError, importChessGames } from "../chess-import.js";
+import {
+  ChessExplanationError,
+  EXPLANATION_PROMPT_VERSION,
+  buildExplanationContext,
+  buildExplanationMessages,
+  buildTemplateExplanation,
+  callExplanationLlm,
+  estimateInputTokens,
+  explanationCacheKey,
+  explanationCostMicros,
+  llmConfigFromEnv,
+  llmConfigured,
+  maxExplanationCostMicros,
+  validateExplanation,
+  type ExplanationSource,
+} from "../chess-explain.js";
+import {
+  explanationVotes,
+  findExplanation,
+  reserveExplanationBudget,
+  saveExplanation,
+  settleExplanationBudget,
+  usageMonth,
+  voteExplanation,
+} from "../chess-explanations.js";
 import type { AppEnv } from "../types.js";
 
 /**
@@ -106,6 +131,37 @@ export const importGamesBody = z.object({
   max: z.number().int().min(1).max(100).optional(),
 });
 
+export const explainBody = z.object({
+  puzzleId: z.string().min(1).max(300),
+  kind: z.enum(["idea", "wrong"]),
+  fen: z.string().min(1).max(240),
+  solverColor: z.enum(["w", "b"]),
+  solution: z.array(z.string().max(10)).min(2).max(40),
+  wrongMove: z.string().max(20).optional(),
+  refutation: z.array(z.string().max(10)).max(20).optional(),
+  bestEvalCp: z.number().finite().optional(),
+  wrongEvalCp: z.number().finite().optional(),
+  theme: z.string().max(80).optional(),
+});
+
+export const explanationVoteBody = z.object({
+  key: z.string().min(1).max(100),
+  vote: z.enum(["helpful", "wrong"]),
+});
+
+const explanationRateWindows = new Map<string, number[]>();
+function allowExplanation(userId: string, limit: number): boolean {
+  const now = Date.now();
+  const recent = (explanationRateWindows.get(userId) ?? []).filter((at) => now - at < 60_000);
+  if (recent.length >= limit) {
+    explanationRateWindows.set(userId, recent);
+    return false;
+  }
+  recent.push(now);
+  explanationRateWindows.set(userId, recent);
+  return true;
+}
+
 const json = <T extends z.ZodType>(schema: T) =>
   zValidator("json", schema, (result, c) => {
     if (!result.success) {
@@ -153,6 +209,123 @@ export const chessRoutes = new Hono<AppEnv>()
     const db = await getDb();
     await db.delete(schema.chessProfile).where(eq(schema.chessProfile.userId, user.id));
     return c.body(null, 204);
+  })
+
+  .post("/explain", json(explainBody), async (c) => {
+    const user = c.get("user");
+    const config = llmConfigFromEnv();
+    if (!allowExplanation(user.id, config.rateLimitPerMinute)) {
+      return c.json({ error: "rate_limited", message: "Too many explanation requests. Try again shortly." }, 429);
+    }
+    let context;
+    try {
+      context = buildExplanationContext(c.req.valid("json"));
+    } catch (error) {
+      if (error instanceof ChessExplanationError) {
+        return c.json({ error: error.code, message: error.message }, error.status as 400);
+      }
+      throw error;
+    }
+
+    const llm = llmConfigured(config);
+    const model = llm ? config.model : "template";
+    const key = explanationCacheKey(context, model);
+    const cached = await findExplanation(key);
+    if (cached) {
+      return c.json({
+        key,
+        explanation: cached.explanation,
+        source: cached.source,
+        model: cached.model,
+        cached: true,
+        votes: await explanationVotes(key, user.id),
+      });
+    }
+
+    let explanation = buildTemplateExplanation(context);
+    let source: ExplanationSource = "template";
+    let responseModel: string | null = null;
+    let inputTokens = 0;
+    let outputTokens = 0;
+    let shouldCache = true;
+
+    if (llm) {
+      const messages = buildExplanationMessages(context);
+      const promptTokens = estimateInputTokens(messages.system + messages.user);
+      const reservedMicros = maxExplanationCostMicros(promptTokens, config);
+      const budgetMicros = Math.round(config.budgetUsd * 1_000_000);
+      const month = usageMonth();
+      const reserved = await reserveExplanationBudget(month, reservedMicros, budgetMicros);
+      if (!reserved) {
+        shouldCache = false;
+      } else {
+        try {
+          const result = await callExplanationLlm(context, config);
+          inputTokens = result.inputTokens;
+          outputTokens = result.outputTokens;
+          const actualMicros = explanationCostMicros(inputTokens, outputTokens, config);
+          await settleExplanationBudget(
+            month,
+            reservedMicros,
+            actualMicros,
+            inputTokens,
+            outputTokens,
+            true,
+          );
+          if (validateExplanation(result.explanation, context)) {
+            explanation = result.explanation;
+            source = "llm";
+            responseModel = config.model;
+          } else {
+            // Keep the deterministic template. Do not poison the cache with an
+            // ungrounded model answer; the next request may retry.
+            shouldCache = false;
+          }
+        } catch (error) {
+          console.error("explanation provider failed", error);
+          await settleExplanationBudget(month, reservedMicros, 0, 0, 0, false);
+          shouldCache = false;
+        }
+      }
+    }
+
+    if (shouldCache) {
+      await saveExplanation({
+        key,
+        puzzleId: context.puzzleId,
+        kind: context.kind,
+        ...(context.wrongMoveSan ? { wrongMove: context.wrongMoveSan } : {}),
+        promptVersion: EXPLANATION_PROMPT_VERSION,
+        explanation,
+        source,
+        model: source === "llm" ? responseModel : null,
+        inputTokens,
+        outputTokens,
+      });
+    }
+
+    return c.json({
+      key,
+      explanation,
+      source,
+      model: responseModel,
+      cached: false,
+      votes: await explanationVotes(key, user.id),
+    });
+  })
+
+  .post("/explain/vote", json(explanationVoteBody), async (c) => {
+    const user = c.get("user");
+    const { key, vote } = c.req.valid("json");
+    try {
+      const votes = await voteExplanation(key, user.id, vote);
+      return c.json(votes);
+    } catch (error) {
+      if (error instanceof Error && error.message === "explanation_not_found") {
+        return c.json({ error: "not_found" }, 404);
+      }
+      throw error;
+    }
   })
 
   .post("/import", json(importGamesBody), async (c) => {

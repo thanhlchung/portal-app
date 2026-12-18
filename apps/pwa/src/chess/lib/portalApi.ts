@@ -20,6 +20,34 @@ export interface SavedProfileResponse {
   updatedAt: string;
 }
 
+export interface ExplanationRequest {
+  puzzleId: string;
+  kind: "idea" | "wrong";
+  fen: string;
+  solverColor: "w" | "b";
+  solution: string[];
+  wrongMove?: string;
+  refutation?: string[];
+  bestEvalCp?: number;
+  wrongEvalCp?: number;
+  theme?: string;
+}
+
+export interface ExplanationVotes {
+  helpful: number;
+  unhelpful: number;
+  vote: "helpful" | "wrong" | null;
+}
+
+export interface ExplanationResponse {
+  key: string;
+  explanation: string;
+  source: "llm" | "template";
+  model: string | null;
+  cached: boolean;
+  votes: ExplanationVotes;
+}
+
 export class PortalApiError extends Error {
   status: number;
   code: string;
@@ -70,6 +98,27 @@ export async function importPublicGames(
   try {
     return await unwrap<ChessImportResult>(
       await api.chess.import.$post({ json: { platform, username, max } }),
+    );
+  } catch (error) {
+    asPortalError(error);
+  }
+}
+
+export async function explainPosition(input: ExplanationRequest): Promise<ExplanationResponse> {
+  try {
+    return await unwrap<ExplanationResponse>(await api.chess.explain.$post({ json: input }));
+  } catch (error) {
+    asPortalError(error);
+  }
+}
+
+export async function voteExplanation(
+  key: string,
+  vote: "helpful" | "wrong",
+): Promise<ExplanationVotes> {
+  try {
+    return await unwrap<ExplanationVotes>(
+      await api.chess.explain.vote.$post({ json: { key, vote } }),
     );
   } catch (error) {
     asPortalError(error);

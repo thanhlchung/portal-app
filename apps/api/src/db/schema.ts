@@ -151,6 +151,70 @@ export const chessProfileRelations = relations(chessProfile, ({ one }) => ({
 }));
 
 /**
+ * One cached coach explanation per puzzle/key (and kind of question). The
+ * cache is global: the same puzzle + wrong move produces the same answer for
+ * every user, so a paid LLM call is never repeated just because another player
+ * opens the same position.
+ */
+export const chessExplanation = pgTable("chess_explanation", {
+  key: text("key").primaryKey(),
+  puzzleId: text("puzzleId").notNull(),
+  kind: text("kind").notNull(),
+  wrongMove: text("wrongMove"),
+  promptVersion: text("promptVersion").notNull(),
+  explanation: text("explanation").notNull(),
+  source: text("source").notNull(),
+  model: text("model"),
+  inputTokens: integer("inputTokens").notNull().default(0),
+  outputTokens: integer("outputTokens").notNull().default(0),
+  createdAt: timestamp("createdAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const chessExplanationVote = pgTable(
+  "chess_explanation_vote",
+  {
+    key: text("key")
+      .notNull()
+      .references(() => chessExplanation.key, { onDelete: "cascade" }),
+    userId: text("userId")
+      .notNull()
+      .references(() => user.id, { onDelete: "cascade" }),
+    vote: text("vote").notNull(),
+    createdAt: timestamp("createdAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+    updatedAt: timestamp("updatedAt", { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.key, table.userId] }),
+    index("chess_explanation_vote_key_idx").on(table.key),
+  ],
+);
+
+/**
+ * Monthly LLM spend ledger. spendMicros is reserved before a provider call and
+ * reconciled to the reported token usage afterwards, so concurrent requests
+ * cannot race past the budget.
+ */
+export const chessLlmUsage = pgTable("chess_llm_usage", {
+  month: text("month").primaryKey(),
+  spendMicros: integer("spendMicros").notNull().default(0),
+  calls: integer("calls").notNull().default(0),
+  inputTokens: integer("inputTokens").notNull().default(0),
+  outputTokens: integer("outputTokens").notNull().default(0),
+  updatedAt: timestamp("updatedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+/**
  * One row per finished run of any game.
  *
  * The score is submitted by the client: the game runs in the browser, so the

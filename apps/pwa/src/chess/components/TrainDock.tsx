@@ -10,6 +10,7 @@ import {
   IconX,
 } from "./Icons";
 import { Tabs, type TabItem } from "./Tabs";
+import { ExplanationPanel } from "./ExplanationPanel";
 import {
   PLACEMENT_TOTAL,
   type Attempt,
@@ -206,6 +207,13 @@ export function ReviewDock({
   const placementDone = result.mode === "placement" && profile.placement.status === "done";
   const reviewEntry = profile.reviews.find((entry) => entry.puzzleId === result.puzzleId);
   const themes = result.themes;
+  const solverColor = reviewSteps[2]?.move?.color ?? reviewSteps[1]?.move?.color;
+  const initialFen = reviewSteps[0]?.fen;
+  const solution = reviewSteps
+    .slice(1)
+    .map((step) => step.move?.uci)
+    .filter((uci): uci is string => Boolean(uci));
+  const primaryTheme = themes[0] ? getTheme(themes[0]).name : undefined;
 
   const headline = placementDone ? "Placement done" : solved ? "Solved" : "Missed";
   const nextVisible = placementDone ? "Start" : sessionComplete ? "Finish session" : "Next";
@@ -423,6 +431,21 @@ export function ReviewDock({
                     </span>
                   ))}
                 </div>
+              )}
+              {initialFen && solverColor && solution.length >= 2 && (
+                <ExplanationPanel
+                  key={result.id}
+                  puzzleId={result.puzzleId}
+                  kind={result.solved ? "idea" : result.wrongMove ? "wrong" : "idea"}
+                  fen={initialFen}
+                  solverColor={solverColor}
+                  solution={solution}
+                  {...(result.wrongMove ? { wrongMove: result.wrongMove } : {})}
+                  {...(result.refutation ? { refutation: result.refutation } : {})}
+                  {...(result.bestEvalCp !== undefined ? { bestEvalCp: result.bestEvalCp } : {})}
+                  {...(result.wrongEvalCp !== undefined ? { wrongEvalCp: result.wrongEvalCp } : {})}
+                  {...(primaryTheme ? { theme: primaryTheme } : {})}
+                />
               )}
             </div>
           )}

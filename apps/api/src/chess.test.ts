@@ -200,6 +200,186 @@ describe("chess profile", () => {
     });
   });
 
+  it("returns and caches a grounded explanation, then records votes", async () => {
+    const previousKey = process.env.EXPLANATION_LLM_API_KEY;
+    delete process.env.EXPLANATION_LLM_API_KEY;
+    try {
+      const cookie = await signIn(`chess-explain-template-${Date.now()}@example.com`);
+      const body = {
+        puzzleId: "explain-template",
+        kind: "idea",
+        fen: "rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1",
+        solverColor: "w",
+        solution: ["e7e5", "d2d4"],
+        theme: "Fork",
+      };
+      const first = await request("/api/chess/explain", { method: "POST", cookie, body });
+      assert.equal(first.status, 200);
+      const firstBody = (await first.json()) as {
+        key: string;
+        explanation: string;
+        source: string;
+        cached: boolean;
+        votes: { helpful: number; vote: string | null };
+      };
+      assert.equal(firstBody.source, "template");
+      assert.equal(firstBody.cached, false);
+      assert.match(firstBody.explanation, /Fork/);
+      const second = await request("/api/chess/explain", { method: "POST", cookie, body });
+      assert.equal(((await second.json()) as { cached: boolean }).cached, true);
+
+      const vote = await request("/api/chess/explain/vote", {
+        method: "POST",
+        cookie,
+        body: { key: firstBody.key, vote: "helpful" },
+      });
+      assert.equal(vote.status, 200);
+      assert.match(vote.headers.get("content-type") ?? "", /json/);
+      const votes = (await vote.json()) as { helpful: number; unhelpful: number; vote: string };
+      assert.deepEqual(votes, { helpful: 1, unhelpful: 0, vote: "helpful" });
+
+      const other = await signIn(`chess-explain-voter-${Date.now()}@example.com`);
+      const otherVote = await request("/api/chess/explain/vote", {
+        method: "POST",
+        cookie: other,
+        body: { key: firstBody.key, vote: "wrong" },
+      });
+      assert.deepEqual(await otherVote.json(), { helpful: 1, unhelpful: 1, vote: "wrong" });
+    } finally {
+      if (previousKey === undefined) delete process.env.EXPLANATION_LLM_API_KEY;
+      else process.env.EXPLANATION_LLM_API_KEY = previousKey;
+    }
+  });
+
+  it("uses the LLM when configured, caches the validated answer, and rejects an invented move", async () => {
+    const previous = {
+      key: process.env.EXPLANATION_LLM_API_KEY,
+      baseUrl: process.env.EXPLANATION_LLM_BASE_URL,
+      model: process.env.EXPLANATION_LLM_MODEL,
+      thinking: process.env.EXPLANATION_LLM_THINKING,
+      budget: process.env.EXPLANATION_MONTHLY_BUDGET_USD,
+    };
+    process.env.EXPLANATION_LLM_API_KEY = "test-key";
+    process.env.EXPLANATION_LLM_BASE_URL = "https://llm.example.test/v1";
+    process.env.EXPLANATION_LLM_MODEL = "smoke-model";
+    process.env.EXPLANATION_LLM_THINKING = "disabled";
+    process.env.EXPLANATION_MONTHLY_BUDGET_USD = "5";
+    const originalFetch = globalThis.fetch;
+    let providerCalls = 0;
+    let lastRequestBody = "";
+    let nextContent = "The key idea is a fork. The winning line begins with d4.";
+    globalThis.fetch = (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
+      const url = String(input);
+      if (!url.startsWith("https://llm.example.test/v1/chat/completions")) {
+        return new Response("unexpected url", { status: 500 });
+      }
+      providerCalls += 1;
+      lastRequestBody = String(init?.body ?? "");
+      return new Response(
+        JSON.stringify({
+          choices: [{ message: { content: nextContent } }],
+          usage: { prompt_tokens: 120, completion_tokens: 18 },
+        }),
+        { status: 200, headers: { "content-type": "application/json" } },
+      );
+    }) as typeof fetch;
+    try {
+      const cookie = await signIn(`chess-explain-llm-${Date.now()}@example.com`);
+      const body = {
+        puzzleId: "explain-llm",
+        kind: "idea",
+        fen: "rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1",
+        solverColor: "w",
+        solution: ["e7e5", "d2d4"],
+        theme: "Fork",
+      };
+      const first = await request("/api/chess/explain", { method: "POST", cookie, body });
+      const firstBody = (await first.json()) as { source: string; model: string; cached: boolean };
+      assert.equal(first.status, 200);
+      assert.equal(firstBody.source, "llm");
+      assert.equal(firstBody.model, "smoke-model");
+      assert.equal(firstBody.cached, false);
+      await request("/api/chess/explain", { method: "POST", cookie, body });
+      assert.equal(providerCalls, 1, "the second request should hit the cache");
+      assert.equal(JSON.parse(lastRequestBody).thinking.type, "disabled");
+
+      nextContent = "The key idea is a fork. Play Qh5 now!";
+      const invalid = await request("/api/chess/explain", {
+        method: "POST",
+        cookie,
+        body: { ...body, puzzleId: "explain-llm-invalid" },
+      });
+      const invalidBody = (await invalid.json()) as { source: string };
+      assert.equal(invalid.status, 200);
+      assert.equal(invalidBody.source, "template");
+    } finally {
+      globalThis.fetch = originalFetch;
+      for (const [name, value] of Object.entries({
+        EXPLANATION_LLM_API_KEY: previous.key,
+        EXPLANATION_LLM_BASE_URL: previous.baseUrl,
+        EXPLANATION_LLM_MODEL: previous.model,
+        EXPLANATION_LLM_THINKING: previous.thinking,
+        EXPLANATION_MONTHLY_BUDGET_USD: previous.budget,
+      })) {
+        if (value === undefined) delete process.env[name];
+        else process.env[name] = value;
+      }
+    }
+  });
+
+  it("falls back to the template when the monthly explanation budget is exhausted", async () => {
+    const previousKey = process.env.EXPLANATION_LLM_API_KEY;
+    const previousBudget = process.env.EXPLANATION_MONTHLY_BUDGET_USD;
+    process.env.EXPLANATION_LLM_API_KEY = "test-key";
+    process.env.EXPLANATION_LLM_BASE_URL = "https://llm.example.test/v1";
+    process.env.EXPLANATION_MONTHLY_BUDGET_USD = "0";
+    const originalFetch = globalThis.fetch;
+    let providerCalls = 0;
+    globalThis.fetch = (async () => {
+      providerCalls += 1;
+      return new Response("should not be called", { status: 500 });
+    }) as typeof fetch;
+    try {
+      const cookie = await signIn(`chess-explain-budget-${Date.now()}@example.com`);
+      const response = await request("/api/chess/explain", {
+        method: "POST",
+        cookie,
+        body: {
+          puzzleId: "explain-budget",
+          kind: "idea",
+          fen: "rnbqkbnr/pppppppp/8/8/8/5P2/PPPPP1PP/RNBQKBNR b KQkq - 0 1",
+          solverColor: "w",
+          solution: ["e7e5", "d2d4"],
+        },
+      });
+      assert.equal(response.status, 200);
+      const body = (await response.json()) as { source: string };
+      assert.equal(body.source, "template");
+      assert.equal(providerCalls, 0, "an exhausted budget must not call the provider");
+    } finally {
+      globalThis.fetch = originalFetch;
+      if (previousKey === undefined) delete process.env.EXPLANATION_LLM_API_KEY;
+      else process.env.EXPLANATION_LLM_API_KEY = previousKey;
+      if (previousBudget === undefined) delete process.env.EXPLANATION_MONTHLY_BUDGET_USD;
+      else process.env.EXPLANATION_MONTHLY_BUDGET_USD = previousBudget;
+    }
+  });
+
+  it("reports whether an explanation model is configured", async () => {
+    const previous = process.env.EXPLANATION_LLM_API_KEY;
+    delete process.env.EXPLANATION_LLM_API_KEY;
+    try {
+      const response = await request("/api/config");
+      assert.equal(response.status, 200);
+      const body = (await response.json()) as { explanation: { mode: string; model?: string } };
+      assert.equal(body.explanation.mode, "template");
+      assert.equal(body.explanation.model, undefined);
+    } finally {
+      if (previous === undefined) delete process.env.EXPLANATION_LLM_API_KEY;
+      else process.env.EXPLANATION_LLM_API_KEY = previous;
+    }
+  });
+
   it("imports normalized public games through the authenticated endpoint", async () => {
     const cookie = await signIn(`chess-import-${Date.now()}@example.com`);
     const originalFetch = globalThis.fetch;

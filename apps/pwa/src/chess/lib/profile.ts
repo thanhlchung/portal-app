@@ -124,6 +124,8 @@ export interface Attempt {
   wrongMove?: string;
   wrongEvalCp?: number;
   bestEvalCp?: number;
+  /** Engine refutation line after a rejected move, in UCI. */
+  refutation?: string[];
 }
 
 export interface ReviewEntry extends ReviewSchedule {
@@ -204,6 +206,7 @@ export interface RecordAttemptInput {
   wrongMove?: string;
   wrongEvalCp?: number;
   bestEvalCp?: number;
+  refutation?: string[];
   now?: Date;
 }
 
@@ -272,6 +275,9 @@ export function recordAttempt(profile: Profile, input: RecordAttemptInput): Reco
     ...(input.wrongMove ? { wrongMove: input.wrongMove } : {}),
     ...(input.wrongEvalCp !== undefined ? { wrongEvalCp: input.wrongEvalCp } : {}),
     ...(input.bestEvalCp !== undefined ? { bestEvalCp: input.bestEvalCp } : {}),
+    ...(input.refutation && input.refutation.length > 0
+      ? { refutation: input.refutation }
+      : {}),
   };
 
   const reviewIndex = profile.reviews.findIndex((entry) => entry.puzzleId === puzzle.id);

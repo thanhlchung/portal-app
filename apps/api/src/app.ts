@@ -5,6 +5,7 @@ import { logger } from "hono/logger";
 import { isAdminEmail } from "./admin.js";
 import { getAuth } from "./auth.js";
 import { lastDeliveryOutcome, mailDeliveryMode } from "./mail.js";
+import { llmConfigFromEnv, llmConfigured } from "./chess-explain.js";
 import { adminRoutes } from "./routes/admin.js";
 import { chessRoutes } from "./routes/chess.js";
 import { notesRoutes } from "./routes/notes.js";
@@ -82,14 +83,20 @@ export const app = new Hono<AppEnv>()
 
   // Deployment capabilities the client must know about to describe itself
   // honestly. No secrets — just whether email is wired.
-  .get("/api/config", (c) =>
-    c.json({
+  .get("/api/config", (c) => {
+    const explanationConfig = llmConfigFromEnv();
+    const explanationLlm = llmConfigured(explanationConfig);
+    return c.json({
       mailDelivery: mailDeliveryMode(),
       // Better Auth swallows send failures, so the client reads this to learn
       // whether the last code actually left the building.
       lastDelivery: lastDeliveryOutcome(),
-    }),
-  )
+      explanation: {
+        mode: explanationLlm ? "llm" : "template",
+        ...(explanationLlm ? { model: explanationConfig.model } : {}),
+      },
+    });
+  })
 
   // Better Auth owns the whole /api/auth subtree: send-code, sign-in, session,
   // sign-out, all of it.

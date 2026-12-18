@@ -4171,3 +4171,60 @@ body {
   font-size: 0.78rem;
   text-align: right;
 }
+
+/* Coach explanation, requested on demand from the review details tab. */
+.explanation-panel {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.explanation-request {
+  width: 100%;
+}
+
+.explanation-head {
+  width: 100%;
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.explanation-text {
+  margin: 0;
+  line-height: 1.5;
+  font-size: 0.9rem;
+}
+
+.explanation-note {
+  margin: 0;
+  color: var(--text-subtle);
+  font-size: 0.74rem;
+}
+
+.explanation-votes {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.vote-button {
+  min-height: 36px;
+  padding: 4px 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 0.78rem;
+}
+
+.vote-button.is-selected {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}

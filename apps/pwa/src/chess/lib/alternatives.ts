@@ -14,6 +14,8 @@ export interface AlternativeCheck {
   checkmate: boolean;
   beforeCp?: number;
   afterCp?: number;
+  /** Engine PV from the position after a rejected move, in UCI. */
+  refutation?: string[];
   error?: string;
 }
 
@@ -43,6 +45,7 @@ export async function checkAlternative(params: {
       checkmate: false,
       beforeCp,
       afterCp,
+      ...(after.pv && after.pv.length > 0 ? { refutation: after.pv } : {}),
     };
   } catch (error) {
     return {

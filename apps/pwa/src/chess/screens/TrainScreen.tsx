@@ -318,6 +318,7 @@ export function TrainScreen({ active }: { active: boolean }) {
       wrongMove?: string;
       wrongEvalCp?: number;
       bestEvalCp?: number;
+      refutation?: string[];
       engineError?: string;
     } = {},
   ): void {
@@ -345,6 +346,7 @@ export function TrainScreen({ active }: { active: boolean }) {
       ...(extras.wrongMove ? { wrongMove: extras.wrongMove } : {}),
       ...(extras.wrongEvalCp !== undefined ? { wrongEvalCp: extras.wrongEvalCp } : {}),
       ...(extras.bestEvalCp !== undefined ? { bestEvalCp: extras.bestEvalCp } : {}),
+      ...(extras.refutation ? { refutation: extras.refutation } : {}),
     });
     profileRef.current = outcome.profile;
     setProfileStore(outcome.profile);
@@ -977,6 +979,7 @@ export function TrainScreen({ active }: { active: boolean }) {
           ...(move ? { wrongMove: move.san } : {}),
           ...(check.beforeCp !== undefined ? { bestEvalCp: check.beforeCp } : {}),
           ...(check.afterCp !== undefined ? { wrongEvalCp: check.afterCp } : {}),
+          ...(check.refutation ? { refutation: check.refutation } : {}),
           ...(check.error ? { engineError: check.error } : {}),
         });
       }

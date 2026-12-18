@@ -86,6 +86,20 @@ services:
       - key: MAIL_FROM
         sync: false
 
+      # Coach explanations (FR-7). Optional: without a key the API uses a
+      # deterministic template. Set in the Dashboard; the monthly budget is a
+      # hard server-side ceiling and the cache is global per answer.
+      - key: EXPLANATION_LLM_API_KEY
+        sync: false
+      - key: EXPLANATION_LLM_BASE_URL
+        sync: false
+      - key: EXPLANATION_LLM_MODEL
+        sync: false
+      - key: EXPLANATION_LLM_THINKING
+        sync: false
+      - key: EXPLANATION_MONTHLY_BUDGET_USD
+        value: "5"
+
   # ---------------------------------------------------------------- PWA
   - type: web
     name: portal-pwa
