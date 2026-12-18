@@ -4,6 +4,7 @@ import {
   doublePrecision,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -122,6 +123,32 @@ export const note = pgTable(
   },
   (table) => [index("note_userId_createdAt_idx").on(table.userId, table.createdAt)],
 );
+
+/**
+ * The chess trainer's entire progress document.
+ *
+ * It is one JSONB row per account because the trainer is local-first: the
+ * browser owns a single document containing rating, attempts, review schedule
+ * and settings, and cloud sync exists to keep that document between devices.
+ * A normalized attempt table would duplicate Glicko state and make guest/local
+ * training a special case.
+ */
+export const chessProfile = pgTable("chess_profile", {
+  userId: text("userId")
+    .primaryKey()
+    .references(() => user.id, { onDelete: "cascade" }),
+  data: jsonb("data").$type<Record<string, unknown>>().notNull(),
+  createdAt: timestamp("createdAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+  updatedAt: timestamp("updatedAt", { withTimezone: true })
+    .notNull()
+    .defaultNow(),
+});
+
+export const chessProfileRelations = relations(chessProfile, ({ one }) => ({
+  user: one(user, { fields: [chessProfile.userId], references: [user.id] }),
+}));
 
 /**
  * One row per finished run of any game.
@@ -430,6 +457,7 @@ export const schema = {
   verification,
   note,
   score,
+  chessProfile,
   gameMatch,
   share,
   shareParticipant,
@@ -441,6 +469,7 @@ export const schema = {
   accountRelations,
   noteRelations,
   scoreRelations,
+  chessProfileRelations,
   gameMatchRelations,
   shareRelations,
   shareParticipantRelations,

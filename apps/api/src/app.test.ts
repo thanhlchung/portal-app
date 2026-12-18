@@ -16,6 +16,9 @@ import { migrate } from "drizzle-orm/pglite/migrator";
 
 const dataDir = mkdtempSync(path.join(tmpdir(), "portal-test-"));
 process.env.PGLITE_DIR = dataDir;
+// A .env.local (Neon) must not make the tests write to a real database.
+process.env.DATABASE_URL = "";
+process.env.DATABASE_URL_UNPOOLED = "";
 process.env.BETTER_AUTH_URL = "http://localhost:8787";
 process.env.TRUSTED_ORIGINS = "http://localhost:5173";
 

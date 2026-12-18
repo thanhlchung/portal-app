@@ -31,11 +31,11 @@ describe("top menus", () => {
   it("puts the utilities under Utilities, in the order they are offered", () => {
     assert.deepEqual(
       UTILITY_ITEMS.map((item) => item.label),
-      ["Notes", "Live share", "Collage maker", "Share portal"],
+      ["Notes", "Live share", "Chess tactics", "Collage maker", "Share portal"],
     );
     assert.deepEqual(
       UTILITY_ITEMS.map((item) => item.to),
-      ["/", "/share", "/utilities/collage", "/utilities/portal"],
+      ["/", "/share", "/utilities/chess", "/utilities/collage", "/utilities/portal"],
     );
   });
 
@@ -70,6 +70,7 @@ describe("top menus", () => {
     assert.equal(menuForPath("/"), "utilities");
     assert.equal(menuForPath("/share"), "utilities");
     assert.equal(menuForPath("/share/new"), "utilities");
+    assert.equal(menuForPath("/utilities/chess"), "utilities");
     assert.equal(menuForPath("/utilities/collage"), "utilities");
     assert.equal(menuForPath("/join/abc"), null);
   });

@@ -629,6 +629,41 @@ body {
   background: #0e1016;
 }
 
+/* ---------- chess trainer (a second embedded document) ---------- */
+
+/* Same frame contract as the collage maker: no portal chrome around it, the
+   safe-area band on this side of the boundary, and a warm dark backdrop so a
+   slow first paint does not flash white. */
+.chess-screen {
+  flex: 1;
+  display: flex;
+  min-height: 0;
+  padding: 0 env(safe-area-inset-right, 0px) env(safe-area-inset-bottom, 0px)
+    env(safe-area-inset-left, 0px);
+  background: #f2ecdf;
+}
+
+@media (prefers-color-scheme: dark) {
+  .chess-screen {
+    background: #0b1510;
+  }
+}
+
+.chess-frame {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  display: block;
+  border: 0;
+  background: #f2ecdf;
+}
+
+@media (prefers-color-scheme: dark) {
+  .chess-frame {
+    background: #0b1510;
+  }
+}
+
 .screen-head {
   display: flex;
   flex-direction: column;

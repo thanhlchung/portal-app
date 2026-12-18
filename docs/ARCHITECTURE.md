@@ -1,7 +1,7 @@
 # Architecture — Portal: a mobile PWA on Render
 
 Status: **proposal, with a working vertical slice behind it**
-Scope: one codebase, phone-first UX, email-code sign-in, one persisted resource.
+Scope: one codebase, phone-first UX, email-code sign-in, a small set of persisted resources.
 Audience: whoever has to build, operate, and pay for this.
 
 ---
@@ -67,7 +67,7 @@ portal-app/
 │   │   │   ├── app.ts          # routes, auth gate, exported AppType
 │   │   │   ├── auth.ts         # Better Auth + emailOTP configuration
 │   │   │   ├── mail.ts         # Resend HTTP client + dev console fallback
-│   │   │   ├── routes/notes.ts # the one persisted resource
+│   │   │   ├── routes/notes.ts # notes; routes/chess.ts is the chess document
 │   │   │   └── db/             # schema, dual-driver client, migrations
 │   │   ├── drizzle/            # generated .sql migrations (reviewed, in git)
 │   │   └── src/app.test.ts     # 9 integration tests over the real stack
@@ -79,7 +79,8 @@ portal-app/
 │           ├── components/     # CodeInput, InstallPrompt
 │           └── lib/            # typed RPC client, auth client, query setup
 ├── docs/ARCHITECTURE.md
-├── render.yaml                 # all three Render resources, as code
+├── packages/chess-core/        # pure chess rules, rating, lessons, review, daily
+├── render.yaml                 # API + static site, as code
 └── package.json                # pnpm workspace root
 ```
 
@@ -294,7 +295,7 @@ References: [ITP 2.3 (script-writable storage, HttpOnly guidance)](https://webki
 
 ## 7b. Navigation — one header, two top menus, and a log-out that is always there
 
-The portal grew a screen at a time: notes, then games, then live share, then the collage maker.
+The portal grew a screen at a time: notes, then games, then live share, then the collage maker, then chess.
 Each arrived with its own hand-written header, so which links you could see depended on which
 screen you were on — the games hub offered Notes and Share, the scores board offered its own
 Refresh and Play, the share screens offered a different set again, and the full-bleed game
@@ -304,8 +305,8 @@ place, which is indistinguishable from broken from the user's side.
 Two rules replaced that:
 
 1. **There are two top-level menus, and they are the only ones.** `Games` lists every game plus
-   the hub. `Utilities` lists notes, live share and the collage maker — the three things that
-   are not games. The split is a product decision, so it is data in
+   the hub. `Utilities` lists notes, live share, chess tactics, the collage maker and the
+   share portal — the things that are not games. The split is a product decision, so it is data in
    `apps/pwa/src/components/TopNav.tsx` and it is asserted in `TopNav.test.tsx`: a sixth game
    cannot ship without appearing in the Games menu, and a utility cannot drift into Games.
 2. **The header is rendered once, for every signed-in route** (`AppShell`). Screens render only
@@ -516,6 +517,71 @@ Two things about it are worth keeping:
    chunk — for up to five minutes. Re-running minutes later read 1. A "deployed but nothing
    changed" report is a cache question first and a code question second.
 
+## 7c-bis. The chess trainer — a second document on the portal account
+
+The chess trainer (`/utilities/chess`) is a second Vite document (`/chess.html`) embedded in an
+iframe, for the same reasons as the collage maker: it owns `html`/`body` and a full-height board
+layout, and keeping those globals out of the portal removes a class of cascading style conflicts.
+Its routes are hashes (`#/train`, `#/progress`, `#/settings`) rather than paths. A path route
+inside the frame would change the iframe URL to `/progress`; on reload the static site's SPA
+fallback would serve the portal's `index.html` inside its own frame. Hashes keep the document
+stable while preserving back/forward and deep links.
+
+It differs from the collage maker in one important way: it shares the portal account. There is no
+second Better Auth deployment, OTP flow, or API service. The server owns one JSONB document per
+user:
+
+```
+chess_profile(userId PK -> user(id) ON DELETE CASCADE, data jsonb, createdAt, updatedAt)
+GET/PUT/DELETE /api/chess/profile
+```
+
+The route validates the transport shape with the same Zod pattern as notes, is behind the global
+session gate and a 4 MB body limit, and is scoped only by the session user id. The PWA still keeps
+a localStorage copy: the trainer's Glicko-2, review and selection logic is synchronous and must
+work with the radio off. The sync bridge activates from the portal session, uploads debounced
+changes, reconciles an empty server profile against local progress, and shows a non-dismissible
+conflict choice when both sides have different progress. The owner metadata prevents one
+account's local copy from uploading into another's fresh account. The portal's sign-out clears the
+`chess-tactics:` localStorage prefix along with the query cache.
+
+The portal worker owns the chess load. `/chess.html` joins the install-time shell, and the
+second-document navigation exception now covers it so a frame navigation can never replace the
+portal's cached `index.html`. The puzzle JSON and Stockfish files are cache-first **after first
+use** rather than in the install-time shell: precaching 7 MB would slow every portal install that
+never opens chess. The tests force `ignoreVary` when matching cached assets, because the static
+CDN and the local preview can vary asset responses by `Origin`; without it the asset is in the
+cache but unreachable offline.
+
+The iframe sits under the existing header. At 360×640 the measured frame is 593 px tall and the
+trainer's active screen still fits it exactly; the board is smaller than in the standalone app,
+which is the honest cost of the portal chrome. No chess account or guest-mode UI ships in this
+document: the portal gate (and a direct-open redirect for `/chess.html`) requires a signed-in
+portal account. The original standalone trainer remains in `~/chess`, including its guest mode and
+full browser suite.
+
+Stage 4 adds game import and personal puzzles. The portal API offers
+`POST /api/chess/import`; it validates the public username, fetches Lichess NDJSON or Chess.com
+monthly archives sequentially (429 backoff, one request at a time), filters to rated standard
+games and returns a normalized shape. The browser deduplicates the games into the profile's import
+queue. A runner analyses queued games with the existing Stockfish Web Worker while the user is
+not on the training screen: for each player move it compares the engine evaluation before and
+after, flags a >= 2-pawn drop or a lost winning position, and builds a puzzle from the position
+before the mistake using the engine's principal variation as the solution. The puzzle starts one
+ply before the mistake with the opponent's last move as the SolverSession setup, so it reuses the
+existing solver format. Theme tags are heuristic and marked as estimates.
+
+The profile gains an import state (linked accounts, queued games, personal puzzles), a Personal
+training mode, and a configurable `weakThemeShare` (default 0.4). The weakness tab combines
+training misses with imported blunder themes, and reads phases and time pressure from the personal
+puzzle records. Imported games are capped in the profile and their PGN is dropped after analysis;
+the API's 4 MB profile guard stays in force.
+
+The chess source and its bundled Stockfish are GPL-3.0-only. Their license and notices live beside
+the source (`apps/pwa/src/chess/`) and engine (`apps/pwa/public/engine/COPYING.txt`). The portal has
+no declared license of its own; the repository owner should decide before distributing the
+combined app.
+
 ## 7d. Management: usage accounting and one admin rule
 
 The owner asked for a screen listing who has used the portal, how often and when last. Two design
@@ -682,7 +748,10 @@ Sign in by requesting a code and reading it from the API log:
    - `TRUSTED_ORIGINS` = the static site's URL (`https://portal-pwa.onrender.com`)
 3. **Check the rewrite target.** `render.yaml` assumes the API is named `portal-api`. If it is not, update the `/api/*` rewrite destination on the static site.
 4. Set `RESEND_API_KEY` and `MAIL_FROM` (verify the domain in Resend first — DKIM/SPF/DMARC), or leave them unset and read codes from the API logs.
-5. Smoke test, in order:
+5. On the first deploy that includes chess, confirm migration `0006_chess_profile.sql` ran and
+   that `/utilities/chess` loads its frame. The static build filter includes
+   `packages/chess-core/**`; a push that touches only that folder must still rebuild the PWA.
+6. Smoke test, in order:
    ```bash
    curl https://<api>/api/health
    curl -X POST https://<site>/api/auth/email-otp/send-verification-otp \

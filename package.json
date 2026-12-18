@@ -13,11 +13,15 @@
     "db:migrate": "pnpm --filter @portal/api db:migrate",
     "build": "pnpm --filter @portal/pwa build",
     "typecheck": "pnpm -r typecheck",
-    "test": "pnpm -r test"
+    "test": "pnpm -r test",
+    "smoke:chess": "tsx scripts/chess-smoke.ts"
   },
   "devDependencies": {
     "@neon/config": "^1.14.8",
     "@neon/env": "^2.1.11",
-    "typescript": "~5.9.3"
+    "typescript": "~5.9.3",
+    "playwright-core": "^1.66.0",
+    "tsx": "^4.23.15",
+    "@hono/node-server": "^2.1.9"
   }
 }

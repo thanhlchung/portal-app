@@ -1,7 +1,8 @@
 # Portal
 
 A phone-first **PWA** backed by a **Render** deployment: React + Vite client, Hono API,
-Postgres on **Neon**, and passwordless sign-in with a six-digit code emailed to the user.
+Postgres on **Neon**, and passwordless sign-in with a six-digit code emailed to the user. The
+utilities include notes, live location sharing, a chess tactics trainer and a collage maker.
 
 The reasoning behind every choice — including what this architecture cannot do — is in
 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)**.
@@ -24,6 +25,10 @@ Resend account owner. A copy deployed from scratch must verify its own sending d
 are ever absent, the app says so plainly and writes codes to the server log instead of pretending
 to send. See `docs/ARCHITECTURE.md` §12 for everything verified on this deployment, including why
 the `/api/*` rewrite destination must be copied from the API's real hostname.
+
+The chess trainer integration in this repository (`/utilities/chess`) has **not been deployed to
+this live instance yet**. Its migration (`0006_chess_profile.sql`) and static assets ship with the
+next deploy.
 
 ---
 
@@ -59,7 +64,7 @@ button are always on screen:
 
 ```
 Games      → every game in the registry, plus the hub
-Utilities  → Notes, Live share, Collage maker, Share portal
+Utilities  → Notes, Live share, Chess tactics, Collage maker, Share portal
 Admin      → Users (only rendered for an admin)
 Log out    → always visible, on every screen including a game
 ```
@@ -68,6 +73,7 @@ Log out    → always visible, on every screen including a game
 | --- | --- | --- |
 | `/` | Notes (the portal's original screen) | Utilities |
 | `/utilities/portal` | **Share this portal** — the address to copy, plus a QR code | Utilities |
+| `/utilities/chess` | **Chess tactics** — themed puzzles, rating, review and daily sessions | Utilities |
 | `/utilities/collage` | **Collage maker** — photos into a grid, then export | Utilities |
 | `/share` | **Live Share** hub — active shares, recently ended ones, display name | Utilities |
 | `/share/new` | Start a share: duration, people, consent, then location permission | Utilities |
@@ -81,8 +87,8 @@ Log out    → always visible, on every screen including a game
 
 The split is a product rule rather than an arrangement of the code, so it is data
 (`apps/pwa/src/components/TopNav.tsx`) and it is tested (`TopNav.test.tsx`): Utilities must list
-exactly notes, live share and the collage maker, and Games must list every registered game. A
-seventh game therefore cannot ship without appearing in the menu.
+exactly notes, live share, chess tactics, the collage maker and the share portal; Games must list
+every registered game. A seventh game therefore cannot ship without appearing in the menu.
 
 `AppShell` renders that header for every signed-in route, so a screen supplies only its
 `<main>`. The game shell is full-bleed and `position: fixed`; it starts below the header rather
@@ -144,6 +150,13 @@ GET  /api/games/<slug>/matches   → { game, kind: "versus", records: [{ playerN
 POST /api/games/<slug>/matches   → { game, record, rank }                    body: { outcome: "win" | "loss" | "draw", playerName? }
 
 GET  /api/scores · POST /api/scores   alias for the default game (asteroids)
+
+chess trainer (one JSONB progress document per account)
+GET  /api/chess/profile              → { profile, updatedAt }      null when nothing is saved
+PUT  /api/chess/profile              → { profile, updatedAt }      body: { profile }
+DELETE /api/chess/profile            → 204                         removes only the caller's chess data
+POST /api/chess/import               → { platform, username, games, fetchedAt }
+                                      body: { platform, username, max? }  public rated standard games
 ```
 
 All require a session. An unknown slug is a `404`, not a new empty board — the server validates
@@ -192,10 +205,10 @@ the ordering, including the tie-break that keeps the list stable.
 ## Collage maker
 
 The Utilities **Collage maker** (`/utilities/collage`) is a web port of the separate Android app
-in `~/collage-maker`, and it is the one feature here that was not written for this portal. It is
-the real thing rather than a rewrite: the tiling, merge absorption, undo history, framing, text
-geometry, rotation snap and export sizing all run the same TypeScript that was ported from the
-app's Android-free Kotlin, and the app's own JUnit tests were ported verbatim to guard it.
+in `~/collage-maker`. It is the real thing rather than a rewrite: the tiling, merge absorption,
+undo history, framing, text geometry, rotation snap and export sizing all run the same TypeScript
+that was ported from the app's Android-free Kotlin, and the app's own JUnit tests were ported
+verbatim to guard it.
 
 - **176 ported tests** live in `apps/pwa/src/collage/core/*.test.ts` and run with the rest of
   `pnpm test`. They are the acceptance criteria, not a sample: `GridEditorTest` alone contributes
@@ -227,15 +240,63 @@ Those checks are a lazily-loaded chunk, so a normal visit never downloads them.
 The port's own report — what was verified and how, and what remains untested on a device — is
 kept as [docs/COLLAGE-MAKER-PORT.md](docs/COLLAGE-MAKER-PORT.md).
 
+## Chess trainer
+
+The Utilities **Chess tactics** (`/utilities/chess`) is the chess tactics trainer migrated from
+`~/chess` into the portal. It shares the portal's sign-in, typed API, Render static site and the
+same Neon/Postgres database; it has no second account system, OTP service or API deployment.
+
+- **Features:** themed puzzles, adaptive Glicko-2 rating, placement, hints, legal-move highlights,
+  alternate-solution checking through Stockfish, 15 theme lessons, spaced review, theme mastery,
+  daily sessions, a progress screen, and practice/board/data settings.
+- **Personal puzzles (FR-6):** link a public Lichess or Chess.com username; the portal API fetches
+  recent rated standard games one request at a time with 429 backoff. The browser queues them,
+  analyses the player's moves with the same Stockfish worker while not training, flags >= 2-pawn
+  blunders and missed wins, and turns each flagged moment into a personal puzzle with the engine's
+  best line, an estimated rating and heuristic theme tags. A Personal training mode selects them.
+- **Weakness profile and bias:** imported blunders and missed wins are grouped by opening,
+  middlegame and endgame, and flagged for time pressure. Weak-theme selection now includes
+  imported blunder themes, and the share of mixed practice reserved for weak themes is configurable
+  (default 40%).
+- **One portal account.** `/api/chess/profile` stores one JSONB document per user. The sync
+  bridge uploads changes, reconciles a new device against the server copy, and asks which copy to
+  keep when both have genuinely different progress. Signing out of the portal clears the chess
+  local cache, so the next account starts from its own server copy.
+- **Local-first, inside the portal.** The board and the puzzle collection still work from the
+  browser; sync failures leave training usable and catch up when the portal is reachable. The
+  portal's service worker caches the chess document, then the puzzle JSON and Stockfish worker
+  after first use, so the trainer can continue offline once opened. It does not put 7 MB of chess
+  assets in every portal install that never opens chess.
+- **Second document.** `/utilities/chess` is an iframe around `/chess.html`, a third Vite entry
+  alongside `index.html` and `collage.html`. Its full-height board layout owns `html`/`body`; its
+  hash routes (`#/train`, `#/progress`, `#/settings`) keep deep links in the frame from resolving
+  to the portal's `index.html`. See `apps/pwa/src/screens/ChessScreen.tsx`.
+- **License.** The chess trainer and its bundled Stockfish engine are **GPL-3.0-only** (Stockfish
+  is GPL). The module's license and notices are in `apps/pwa/src/chess/`, and the engine's are in
+  `apps/pwa/public/engine/COPYING.txt`. The portal itself has no declared license, so incorporating
+  this module is a licensing decision the repository owner should make before distributing it.
+- **Tests:** the chess core's 56 tests, its 55 PWA tests, the `/api/chess/profile` and
+  `/api/chess/import` integration tests, and the portal's chess browser smoke cover the port; the
+  smoke now includes an import, real Stockfish analysis and the Personal mode. Provider fetching
+  is unit-tested for Lichess/Chess.com normalization and 429 backoff. The original full chess
+  browser suite was not moved wholesale; the source and its feature-level checks remain in
+  `~/chess`.
+
+![Chess tactics inside the portal](/docs/screenshots/chess-portal-welcome.png)
+
+![Importing Lichess games in the chess settings tab](/docs/screenshots/chess-stage4-import.png)
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | API (watch mode) + PWA dev server together |
 | `pnpm dev:api` / `pnpm dev:pwa` | Run one side only |
-| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 ported collage-maker tests |
+| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 collage-maker port tests + 55 chess PWA tests + 56 chess-core tests |
 | `pnpm typecheck` | Typecheck every package |
-| `pnpm build` | Production build of the PWA |
+| `pnpm build` | Production PWA build, including the chess second document |
+| `pnpm --filter @portal/pwa test:chess` | Only the ported chess PWA unit tests |
+| `pnpm smoke:chess` | Self-contained browser smoke: starts API + PWA, signs in, imports a game, runs Stockfish analysis, opens a personal puzzle and signs out |
 | `pnpm db:migrate` | Apply migrations |
 | `pnpm --filter @portal/api db:generate` | Generate SQL migrations after a schema edit |
 
@@ -247,9 +308,13 @@ apps/pwa      React app — sign-in, notes, games hub, service worker, manifest
 apps/pwa/src/games         registry, shared slugs, one folder per game (no React in engines)
 apps/pwa/src/components    AppShell + TopNav: the one header every signed-in screen renders
 apps/pwa/src/collage       the collage maker: ported core modules, their tests, the app itself
-apps/pwa/collage.html      its document (a second Vite entry, embedded at /utilities/collage)
+apps/pwa/src/chess         the chess trainer: screens, sync, core widgets, its tests
+apps/pwa/chess.html        its document (a third Vite entry, embedded at /utilities/chess)
+apps/pwa/public/data       Lichess puzzle JSON (4.8 MB, intentionally lazy/cache-after-first-use)
+apps/pwa/public/engine     Stockfish 10 WASM + GPL notice
+packages/chess-core        pure chess rules, selection, Glicko-2, lessons, review and daily logic
 docs          ARCHITECTURE.md, COLLAGE-MAKER-PORT.md
-render.yaml   API + Postgres + static site, as code
+render.yaml   API + static site, as code
 ```
 
 ## Deploying
@@ -266,5 +331,7 @@ database is Neon's free tier, outside Render, so there is no database line to pa
 that expires. Render's own free Postgres was deleted once the app moved: it expires 30 days after
 creation, keeps no backups, and allows one per workspace.
 
-The collage maker needs **no new Render resource**: it ships inside the same static site as a
-second HTML entry, so it is CDN-served, never sleeps, and costs nothing extra.
+The collage maker and chess trainer need **no new Render resource**: they ship inside the same
+static site as second HTML entries, so they are CDN-served, never sleep, and cost nothing extra.
+The static build filter includes `packages/chess-core/**`; the API owns the chess profile migration
+and route. The chess data and engine are served as static files and cached after first use.

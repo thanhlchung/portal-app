@@ -8,8 +8,9 @@
     "build": "tsc -p tsconfig.json --noEmit && vite build",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "tsx --test \"src/**/*.test.ts\" \"src/**/*.test.tsx\"",
-    "icons": "node scripts/gen-icons.mjs"
+    "test": "tsx --test \"src/**/*.test.ts\" \"src/**/*.test.tsx\" && vitest run --config vitest.chess.config.ts",
+    "icons": "node scripts/gen-icons.mjs",
+    "test:chess": "vitest run --config vitest.chess.config.ts"
   },
   "dependencies": {
     "@portal/api": "workspace:*",
@@ -20,7 +21,10 @@
     "hono": "^4.13.19",
     "leaflet": "^1.9.4",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "@chess/core": "workspace:*",
+    "chess.js": "^1.4.0",
+    "react-chessboard": "^5.12.4"
   },
   "devDependencies": {
     "@types/leaflet": "^1.9.22",
@@ -29,6 +33,7 @@
     "@vitejs/plugin-react": "^6.3.0",
     "tsx": "^4.23.15",
     "typescript": "~5.9.3",
-    "vite": "^8.3.8"
+    "vite": "^8.3.8",
+    "vitest": "^5.1.2"
   }
 }

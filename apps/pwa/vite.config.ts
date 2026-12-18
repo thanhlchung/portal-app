@@ -16,18 +16,32 @@ export default defineConfig({
       },
     },
   },
+  preview: {
+    // Mirrors the dev proxy so a production build can be exercised against a
+    // local API; deployment still relies on the static site's `/api/*` rewrite.
+    port: 4174,
+    host: "127.0.0.1",
+    proxy: {
+      "/api": {
+        target: process.env.API_ORIGIN ?? "http://localhost:8787",
+        changeOrigin: false,
+      },
+    },
+  },
   build: {
     target: "es2022",
     sourcemap: true,
     rollupOptions: {
-      // Two documents, not one: `index.html` is the portal shell and
-      // `collage.html` is the Collage Maker, which the portal embeds in an
-      // iframe at /utilities/collage. It stays a separate document because its
-      // stylesheet owns `html`/`body`/`header`/`footer`/`dialog` and it needs
-      // `touch-action: none` on the document — see src/collage/app.ts.
+      // Three documents, not one: `index.html` is the portal shell,
+      // `collage.html` is the Collage Maker at /utilities/collage, and
+      // `chess.html` is the chess trainer at /utilities/chess. The latter two
+      // stay separate because their stylesheets own `html`/`body` and they
+      // keep their own full-height layouts (the collage maker also needs
+      // document-level `touch-action: none` — see src/collage/app.ts).
       input: {
         main: "index.html",
         collage: "collage.html",
+        chess: "chess.html",
       },
     },
   },

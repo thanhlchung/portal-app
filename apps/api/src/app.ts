@@ -1,10 +1,12 @@
 import { Hono, type MiddlewareHandler } from "hono";
+import { bodyLimit } from "hono/body-limit";
 import { cors } from "hono/cors";
 import { logger } from "hono/logger";
 import { isAdminEmail } from "./admin.js";
 import { getAuth } from "./auth.js";
 import { lastDeliveryOutcome, mailDeliveryMode } from "./mail.js";
 import { adminRoutes } from "./routes/admin.js";
+import { chessRoutes } from "./routes/chess.js";
 import { notesRoutes } from "./routes/notes.js";
 import { gamesRoutes, legacyScoresRoutes } from "./routes/scores.js";
 import { peopleRoutes, sharesRoutes } from "./routes/shares.js";
@@ -63,11 +65,18 @@ export const app = new Hono<AppEnv>()
     cors({
       origin: (origin) => (origin && allowedOrigins.includes(origin) ? origin : allowedOrigins[0]),
       credentials: true,
-      allowMethods: ["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+      allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
       allowHeaders: ["content-type"],
     }),
   )
   .use("/api/*", requireSession)
+  .use(
+    "/api/chess",
+    bodyLimit({
+      maxSize: 4 * 1024 * 1024,
+      onError: (c) => c.json({ error: "chess_profile_too_large" }, 413),
+    }),
+  )
 
   .get("/api/health", (c) => c.json({ ok: true, uptime: Math.round(process.uptime()) }))
 
@@ -100,6 +109,8 @@ export const app = new Hono<AppEnv>()
   })
 
   .route("/api/notes", notesRoutes)
+  // Chess trainer progress: one JSONB document per account.
+  .route("/api/chess", chessRoutes)
   // Per-game boards: /api/games, /api/games/<slug>/scores.
   .route("/api/games", gamesRoutes)
   // Pre-multi-game alias for the default game's board. Kept because a user on

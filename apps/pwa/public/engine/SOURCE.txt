@@ -1,0 +1,10 @@
+Stockfish 10 (multi-variant build) from npm package stockfish.js@10.0.2,
+by Niklas Fiekas, licensed under GPL-3.0. See COPYING.txt.
+
+Files:
+  stockfish.wasm.js  worker entry (loads stockfish.wasm; single-threaded)
+  stockfish.wasm     WebAssembly engine
+  stockfish.js       asm.js fallback entry (kept for completeness)
+
+The app runs the engine in a Web Worker. It is used only to check a different
+move in a puzzle and (in later stages) for game analysis and explanations.

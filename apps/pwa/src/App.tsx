@@ -7,6 +7,7 @@ import { authClient } from "./lib/auth-client";
 import { matchPath, usePath } from "./lib/router";
 import ActiveShareScreen from "./screens/ActiveShareScreen";
 import AdminUsersScreen from "./screens/AdminUsersScreen";
+import ChessScreen from "./screens/ChessScreen";
 import CollageScreen from "./screens/CollageScreen";
 import GameScoresScreen from "./screens/GameScoresScreen";
 import GamesLauncher, { RedirectTo } from "./screens/GamesLauncher";
@@ -24,6 +25,7 @@ import SignInScreen from "./screens/SignInScreen";
  * unauthenticated, matching how the API's own middleware works.
  *
  *   /                       notes                    (Utilities)
+ *   /utilities/chess        chess trainer            (Utilities)
  *   /utilities/collage      collage maker            (Utilities)
  *   /share                  live shares hub          (Utilities)
  *   /share/new              start a share
@@ -42,7 +44,7 @@ import SignInScreen from "./screens/SignInScreen";
  *    shell would visibly lose the menus, so there is nowhere to put one.
  * 2. **The menu contents live in `TopNav.tsx`** (`UTILITY_ITEMS`, `gameMenuItems`),
  *    not here: Games lists every registry entry, Utilities lists notes, live
- *    share and the collage maker.
+ *    share, the chess trainer and the collage maker.
  *
  * Unknown *games* are reported as such; unknown other paths fall back to notes,
  * so an old bookmark or a stale link still lands somewhere useful.
@@ -151,6 +153,14 @@ function renderRoutes({
     return (
       <AppShell>
         <CollageScreen />
+      </AppShell>
+    );
+  }
+
+  if (path === "/utilities/chess") {
+    return (
+      <AppShell>
+        <ChessScreen />
       </AppShell>
     );
   }

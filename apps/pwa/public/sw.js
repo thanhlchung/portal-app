@@ -34,14 +34,23 @@
 // server" notice for a cold start, with v21; the Share portal screen with its
 // own QR encoder, with v22; the merge-size badge on large merge drags, with
 // v23; the Snake game, with v24).
-const VERSION = "v24";
+const VERSION = "v26";
 const SHELL_CACHE = `portal-shell-${VERSION}`;
 const ASSET_CACHE = `portal-assets-${VERSION}`;
 
-// `/collage.html` is a second document (the Collage maker, embedded by
-// /utilities/collage), so it is cached by name: a navigation to it must never be
-// answered with the portal shell, which would render the portal inside the frame.
-const SHELL = ["/", "/index.html", "/collage.html", "/manifest.webmanifest", "/icons/icon.svg"];
+// `/collage.html` and `/chess.html` are second documents (the Collage maker and
+// the chess trainer), so they are cached by name: a navigation to either must
+// never be answered with the portal shell, which would render the portal inside
+// the frame.
+const SECOND_DOCUMENTS = new Set(["/collage.html", "/chess.html"]);
+const SHELL = [
+  "/",
+  "/index.html",
+  "/collage.html",
+  "/chess.html",
+  "/manifest.webmanifest",
+  "/icons/icon.svg",
+];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -78,11 +87,11 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/api/")) return;
 
   if (request.mode === "navigate") {
-    // Only the portal shell may be cached under `/index.html`. A navigation inside the collage
-    // maker's iframe (`/collage.html`) is also a navigation request, and caching that response
-    // under the shell's name would replace the portal with the collage document for every offline
-    // launch afterwards.
-    const isShellNavigation = url.pathname !== "/collage.html";
+    // Only the portal shell may be cached under `/index.html`. A navigation inside
+    // a second document's iframe (`/collage.html`, `/chess.html`) is also a
+    // navigation request, and caching that response under the shell's name would
+    // replace the portal with the embedded app for every offline launch afterwards.
+    const isShellNavigation = !SECOND_DOCUMENTS.has(url.pathname);
     event.respondWith(
       fetch(request)
         .then((response) => {
@@ -98,8 +107,8 @@ self.addEventListener("fetch", (event) => {
           // maker); otherwise the portal shell, which is what client-side routes
           // resolve against.
           return (
-            (await cache.match(url.pathname)) ??
-            (await cache.match("/index.html")) ??
+            (await cache.match(url.pathname, { ignoreVary: true })) ??
+            (await cache.match("/index.html", { ignoreVary: true })) ??
             Response.error()
           );
         }),
@@ -107,9 +116,18 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  if (url.pathname.startsWith("/assets/") || url.pathname.startsWith("/icons/")) {
+  if (
+    url.pathname.startsWith("/assets/") ||
+    url.pathname.startsWith("/icons/") ||
+    // Chess's puzzle JSON and Stockfish worker are static, unversioned assets.
+    // Cache them after the first use so a later offline launch of the trainer
+    // has its data and engine; they are deliberately not in the install-time
+    // SHELL list (7 MB would slow every portal install that never opens chess).
+    url.pathname.startsWith("/data/") ||
+    url.pathname.startsWith("/engine/")
+  ) {
     event.respondWith(
-      caches.match(request).then(
+      caches.match(request, { ignoreVary: true }).then(
         (cached) =>
           cached ??
           fetch(request).then((response) => {

@@ -16,7 +16,7 @@ import { linkProps, usePath } from "../lib/router";
  * data and is asserted in `TopNav.test.tsx`:
  *
  *   Games      every game, plus the hub
- *   Utilities  notes, live location share, and the collage maker
+ *   Utilities  notes, live location share, chess tactics and the collage maker
  */
 
 export type TopMenuId = "games" | "utilities" | "admin";
@@ -39,6 +39,11 @@ export interface TopMenuItem {
 export const UTILITY_ITEMS: readonly TopMenuItem[] = [
   { label: "Notes", to: "/", hint: "Short notes, kept per account" },
   { label: "Live share", to: "/share", hint: "Share your location for a set time" },
+  {
+    label: "Chess tactics",
+    to: "/utilities/chess",
+    hint: "Themed puzzles, rating and spaced review",
+  },
   {
     label: "Collage maker",
     to: "/utilities/collage",
@@ -175,9 +180,18 @@ export function TopNav({ isAdmin = false }: { isAdmin?: boolean }) {
         type="button"
         onClick={async () => {
           await authClient.signOut();
-          // The cache holds this account's notes and boards; clearing it is what
-          // stops the next person to sign in on this phone from seeing them.
+          // The cache holds this account's notes, boards and chess document;
+          // clearing it is what stops the next person to sign in on this phone
+          // from seeing them. The chess document lives in localStorage outside
+          // the query cache, so clear its prefix explicitly.
           queryClient.clear();
+          try {
+            for (const key of Object.keys(localStorage)) {
+              if (key.startsWith("chess-tactics:")) localStorage.removeItem(key);
+            }
+          } catch {
+            // Storage can be unavailable; the in-memory view is already gone.
+          }
         }}
       >
         Log out

@@ -18,3 +18,10 @@ export type {
   ShareSummary,
 } from "./routes/shares.js";
 export type { GameKind, GameSlug } from "./games.js";
+export type {
+  ChessImportResult,
+  ImportColor,
+  ImportedGamePayload,
+  ImportPlatform,
+  ImportResult,
+} from "./chess-import.js";
