@@ -220,9 +220,11 @@ describe("chess profile", () => {
         explanation: string;
         source: string;
         cached: boolean;
+        fallbackReason: string;
         votes: { helpful: number; vote: string | null };
       };
       assert.equal(firstBody.source, "template");
+      assert.equal(firstBody.fallbackReason, "no_key");
       assert.equal(firstBody.cached, false);
       assert.match(firstBody.explanation, /Fork/);
       const second = await request("/api/chess/explain", { method: "POST", cookie, body });
@@ -309,9 +311,15 @@ describe("chess profile", () => {
         cookie,
         body: { ...body, puzzleId: "explain-llm-invalid" },
       });
-      const invalidBody = (await invalid.json()) as { source: string };
+      const invalidBody = (await invalid.json()) as {
+        source: string;
+        fallbackReason: string;
+        fallbackDetail: string;
+      };
       assert.equal(invalid.status, 200);
       assert.equal(invalidBody.source, "template");
+      assert.equal(invalidBody.fallbackReason, "invalid_answer");
+      assert.equal(invalidBody.fallbackDetail, "ungrounded_moves");
     } finally {
       globalThis.fetch = originalFetch;
       for (const [name, value] of Object.entries({
@@ -353,8 +361,9 @@ describe("chess profile", () => {
         },
       });
       assert.equal(response.status, 200);
-      const body = (await response.json()) as { source: string };
+      const body = (await response.json()) as { source: string; fallbackReason: string };
       assert.equal(body.source, "template");
+      assert.equal(body.fallbackReason, "budget");
       assert.equal(providerCalls, 0, "an exhausted budget must not call the provider");
     } finally {
       globalThis.fetch = originalFetch;

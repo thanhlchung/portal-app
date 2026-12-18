@@ -9,6 +9,35 @@ import {
 
 interface ExplanationPanelProps extends ExplanationRequest {}
 
+function fallbackNote(
+  reason: ExplanationResponse["fallbackReason"],
+  detail: string | undefined,
+): string {
+  if (reason === "invalid_answer") {
+    const why =
+      detail === "too_few_sentences"
+        ? "it was fewer than two sentences"
+        : detail === "too_long"
+          ? "it was too long"
+          : detail === "too_short"
+            ? "it was too short"
+            : detail === "ungrounded_moves"
+              ? "it named a move outside the validated line"
+              : "it failed validation";
+    return `The AI answer was rejected because ${why}; this is the deterministic template.`;
+  }
+  if (reason === "provider_error") {
+    return "The AI provider failed; this is the deterministic template.";
+  }
+  if (reason === "budget") {
+    return "The monthly AI budget is exhausted; this is the deterministic template.";
+  }
+  if (reason === "no_key") {
+    return "No AI key is configured; this is the deterministic template.";
+  }
+  return "This answer came from the deterministic template, not an AI model.";
+}
+
 /**
  * Requested-on-demand coach explanation. The server decides whether the answer
  * came from a grounded LLM or the deterministic template; the badge always
@@ -88,7 +117,7 @@ export function ExplanationPanel(props: ExplanationPanelProps) {
           </p>
           {result.source === "template" && (
             <p className="explanation-note">
-              This answer came from the deterministic template, not an AI model.
+              {fallbackNote(result.fallbackReason, result.fallbackDetail)}
             </p>
           )}
           <div className="explanation-votes">

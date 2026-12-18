@@ -11,13 +11,14 @@ import {
   buildExplanationMessages,
   buildTemplateExplanation,
   callExplanationLlm,
+  checkExplanation,
   estimateInputTokens,
   explanationCacheKey,
   explanationCostMicros,
   llmConfigFromEnv,
   llmConfigured,
   maxExplanationCostMicros,
-  validateExplanation,
+  type ExplanationFallbackReason,
   type ExplanationSource,
 } from "../chess-explain.js";
 import {
@@ -238,6 +239,7 @@ export const chessRoutes = new Hono<AppEnv>()
         source: cached.source,
         model: cached.model,
         cached: true,
+        ...(cached.source === "template" ? { fallbackReason: "no_key" as const } : {}),
         votes: await explanationVotes(key, user.id),
       });
     }
@@ -248,6 +250,8 @@ export const chessRoutes = new Hono<AppEnv>()
     let inputTokens = 0;
     let outputTokens = 0;
     let shouldCache = true;
+    let fallbackReason: ExplanationFallbackReason | null = null;
+    let fallbackDetail: string | null = null;
 
     if (llm) {
       const messages = buildExplanationMessages(context);
@@ -257,6 +261,7 @@ export const chessRoutes = new Hono<AppEnv>()
       const month = usageMonth();
       const reserved = await reserveExplanationBudget(month, reservedMicros, budgetMicros);
       if (!reserved) {
+        fallbackReason = "budget";
         shouldCache = false;
       } else {
         try {
@@ -272,21 +277,34 @@ export const chessRoutes = new Hono<AppEnv>()
             outputTokens,
             true,
           );
-          if (validateExplanation(result.explanation, context)) {
+          const check = checkExplanation(result.explanation, context);
+          if (check.ok) {
             explanation = result.explanation;
             source = "llm";
             responseModel = config.model;
           } else {
             // Keep the deterministic template. Do not poison the cache with an
             // ungrounded model answer; the next request may retry.
+            fallbackReason = "invalid_answer";
+            fallbackDetail = check.reason ?? "ungrounded_moves";
+            console.warn("explanation answer rejected", {
+              reason: check.reason,
+              length: check.length,
+              sentences: check.sentences,
+              invalidMoves: check.invalidMoves,
+              preview: check.preview,
+            });
             shouldCache = false;
           }
         } catch (error) {
+          fallbackReason = "provider_error";
           console.error("explanation provider failed", error);
           await settleExplanationBudget(month, reservedMicros, 0, 0, 0, false);
           shouldCache = false;
         }
       }
+    } else {
+      fallbackReason = "no_key";
     }
 
     if (shouldCache) {
@@ -310,6 +328,8 @@ export const chessRoutes = new Hono<AppEnv>()
       source,
       model: responseModel,
       cached: false,
+      ...(fallbackReason ? { fallbackReason } : {}),
+      ...(fallbackDetail ? { fallbackDetail } : {}),
       votes: await explanationVotes(key, user.id),
     });
   })

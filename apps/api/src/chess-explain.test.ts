@@ -3,6 +3,7 @@ import { describe, it } from "node:test";
 import {
   ChessExplanationError,
   buildExplanationContext,
+  checkExplanation,
   buildExplanationMessages,
   buildTemplateExplanation,
   estimateInputTokens,
@@ -82,6 +83,19 @@ describe("explanation grounding", () => {
     assert.deepEqual(invalidExplanationMoves("The key idea is a fork. Play Qh5 instead!", context), ["Qh5"]);
     assert.equal(validateExplanation(good, context), true);
     assert.equal(validateExplanation("Play Qh5.", context), false);
+  });
+
+  it("allows prose square references from validated lines without allowing invented moves", () => {
+    const context = buildExplanationContext(IDEA);
+    const squareOnly = "The key idea is a fork. The e7 square is vacated by the setup move.";
+    assert.ok(squareOnly.includes("e7"));
+    assert.deepEqual(invalidExplanationMoves(squareOnly, context), []);
+    assert.deepEqual(invalidExplanationMoves("The key idea is a fork. Play Nc6 now.", context), ["Nc6"]);
+    const short = checkExplanation("The key idea is a fork that wins material in this position.", context);
+    assert.equal(short.reason, "too_few_sentences");
+    const invented = checkExplanation("The key idea is a fork. Play Nc6 now.", context);
+    assert.equal(invented.reason, "ungrounded_moves");
+    assert.deepEqual(invented.invalidMoves, ["Nc6"]);
   });
 
   it("uses a deterministic template without an API key", () => {

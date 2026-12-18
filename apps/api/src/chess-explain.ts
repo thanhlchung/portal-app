@@ -16,6 +16,7 @@ export const DEFAULT_MONTHLY_BUDGET_USD = 5;
 
 export type ExplanationKind = "idea" | "wrong";
 export type ExplanationSource = "llm" | "template";
+export type ExplanationFallbackReason = "no_key" | "budget" | "provider_error" | "invalid_answer";
 
 export interface ExplanationInput {
   puzzleId: string;
@@ -218,7 +219,7 @@ export function buildExplanationMessages(context: ExplanationContext): {
   ].filter(Boolean);
   return {
     system:
-      "You are a concise chess tactics coach. Ground every statement in the supplied position and lines. Never invent moves, variations, or evaluations. Only name moves that appear in the allowed SAN list.",
+      "You are a concise chess tactics coach. Always answer in 2-4 sentences of plain text. Ground every statement in the supplied position and lines. Never invent moves, variations, or evaluations. Only name moves that appear in the allowed SAN list.",
     user: lines.join("\n"),
   };
 }
@@ -254,6 +255,10 @@ function allowedLookup(context: ExplanationContext): Set<string> {
     allowed.add(move);
     allowed.add(stripMoveDecoration(move));
     allowed.add(normalizeMoveToken(move));
+    // A bare square in prose ("the rook on d8") is not a move. It is still a
+    // square from a validated line, so accept it as a reference. Piece moves,
+    // castling and UCI-style moves remain checked against the line vocabulary.
+    for (const square of move.match(/[a-h][1-8]/g) ?? []) allowed.add(square);
   }
   return allowed;
 }
@@ -267,6 +272,49 @@ export function invalidExplanationMoves(text: string, context: ExplanationContex
       .map(normalizeMoveToken)
       .filter((token) => token && !allowed.has(token)),
   );
+}
+
+export type ExplanationRejection =
+  | "empty"
+  | "too_short"
+  | "too_long"
+  | "too_few_sentences"
+  | "ungrounded_moves";
+
+export interface ExplanationValidation {
+  ok: boolean;
+  reason?: ExplanationRejection;
+  length: number;
+  sentences: number;
+  invalidMoves: string[];
+  /** First 200 characters only; safe to log without storing the full model answer. */
+  preview: string;
+}
+
+/**
+ * Validate an LLM answer against FR-7.3 and the 2-4 sentence shape.
+ *
+ * Kept as a structured result so the route can explain which check rejected the
+ * answer instead of silently returning the template. That distinction matters:
+ * provider errors, budget exhaustion and rejected moves need different fixes.
+ */
+export function checkExplanation(text: string, context: ExplanationContext): ExplanationValidation {
+  const trimmed = text.trim();
+  const length = trimmed.length;
+  const sentences = trimmed.split(/[.!?]+/).filter((part) => part.trim().length > 0).length;
+  const invalidMoves = invalidExplanationMoves(trimmed, context);
+  const base = {
+    length,
+    sentences,
+    invalidMoves,
+    preview: trimmed.slice(0, 200),
+  };
+  if (length === 0) return { ...base, ok: false, reason: "empty" };
+  if (length < 30) return { ...base, ok: false, reason: "too_short" };
+  if (length > 1_200) return { ...base, ok: false, reason: "too_long" };
+  if (sentences < 2) return { ...base, ok: false, reason: "too_few_sentences" };
+  if (invalidMoves.length > 0) return { ...base, ok: false, reason: "ungrounded_moves" };
+  return { ...base, ok: true };
 }
 
 /** LLM-provider configuration; all values are server-side. */
@@ -380,9 +428,5 @@ export async function callExplanationLlm(
  * replies; the move check is the important one: one invented SAN falls back.
  */
 export function validateExplanation(text: string, context: ExplanationContext): boolean {
-  const trimmed = text.trim();
-  if (trimmed.length < 30 || trimmed.length > 1_200) return false;
-  const sentences = trimmed.split(/[.!?]+/).filter((part) => part.trim().length > 0);
-  if (sentences.length < 2) return false;
-  return invalidExplanationMoves(trimmed, context).length === 0;
+  return checkExplanation(text, context).ok;
 }

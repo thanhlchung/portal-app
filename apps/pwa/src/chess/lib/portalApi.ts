@@ -45,6 +45,8 @@ export interface ExplanationResponse {
   source: "llm" | "template";
   model: string | null;
   cached: boolean;
+  fallbackReason?: "no_key" | "budget" | "provider_error" | "invalid_answer";
+  fallbackDetail?: string;
   votes: ExplanationVotes;
 }
 
