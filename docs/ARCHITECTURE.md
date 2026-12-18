@@ -824,6 +824,24 @@ Each item below was executed against the real URLs:
 - **9/9 integration tests** still pass locally against real Postgres (PGlite),
   and typecheck is clean across both packages.
 
+### Chess trainer deployment (verified 2026-12-18)
+
+The chess trainer was integrated as `/utilities/chess` and deployed through the same GitHub →
+Render pipeline. Verified against the live URLs:
+
+- `/chess.html` returns 200 and its hashed chess chunk, `/data/puzzles.json` (4,959,240 bytes) and
+  `/engine/stockfish.wasm.js` all return 200.
+- `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
+  `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
+- `/sw.js` is v26 and lists `/chess.html` as a second document.
+- The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
+  `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
+  remain healthy.
+- The production Neon database has `public.chess_profile`, so the boot migration ran.
+- **Not yet verified live:** an authenticated import and generated personal puzzle, because that
+  needs a real Resend code and there is no mailbox in this environment. The local API used the
+  same provider endpoints and the local browser smoke ran the same Stockfish/UI path.
+
 ### Verified in a real browser for the two top menus and the collage maker
 
 Checked with headless Chromium driven over the DevTools Protocol on a phone-sized

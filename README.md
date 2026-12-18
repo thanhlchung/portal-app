@@ -14,6 +14,7 @@ The reasoning behind every choice — including what this architecture cannot do
 | | |
 | --- | --- |
 | App (open on a phone) | <https://portal-pwa.onrender.com> |
+| Chess trainer | <https://portal-pwa.onrender.com/utilities/chess> |
 | API | <https://portal-api-7i3v.onrender.com/api/health> |
 | Plan | free — API sleeps after 15 min idle (~30 s to wake) |
 | Database | **Neon**, branch `production` (free tier; not Render Postgres — see below) |
@@ -26,9 +27,11 @@ are ever absent, the app says so plainly and writes codes to the server log inst
 to send. See `docs/ARCHITECTURE.md` §12 for everything verified on this deployment, including why
 the `/api/*` rewrite destination must be copied from the API's real hostname.
 
-The chess trainer integration in this repository (`/utilities/chess`) has **not been deployed to
-this live instance yet**. Its migration (`0006_chess_profile.sql`) and static assets ship with the
-next deploy.
+The chess trainer is deployed at `/utilities/chess`. Its `0006_chess_profile.sql` migration is
+applied in Neon; the static site serves the chess document, puzzle data, Stockfish engine and
+service worker v26. The public/static/API/migration layer was verified on 18 Dec 2026; the
+authenticated import and personal-puzzle flow still needs a sign-in with a real emailed code to be
+verified against production.
 
 ---
 
