@@ -34,10 +34,10 @@ service worker. The public/static/API/migration layer was verified on 18 Dec 202
 authenticated import and personal-puzzle flow still needs a sign-in with a real emailed code to be
 verified against production.
 
-FR-7 coach explanations are deployed (commit `01186f1`). The live API reports
+FR-7 coach explanations are deployed (commit `01186f1`; the grounded-square-reference fallback fix is `a34f0fa`). The live API reports
 `explanation: { mode: "llm", model: "deepseek-flash" }`; `/api/chess/explain` is present and
 returns 401 without a session; and the production Neon database has the `chess_explanation`,
-`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v27. A direct
+`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v28. A direct
 DeepSeek call succeeded; the authenticated live explanation still needs a signed-in browser check.
 Without a key the same route deliberately falls back to the deterministic template.
 

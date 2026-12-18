@@ -845,7 +845,7 @@ Render pipeline. Verified against the live URLs:
   `/engine/stockfish.wasm.js` all return 200.
 - `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
   `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
-- `/sw.js` is v27 after the FR-7 deploy and lists `/chess.html` as a second document.
+- `/sw.js` is v28 after the FR-7 fallback fix and lists `/chess.html` as a second document.
 - The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
   `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
   remain healthy.
@@ -863,12 +863,18 @@ Commit `01186f1` added FR-7 and was deployed through the same pipeline. Verified
   `thinking: {"type":"disabled"}` returned the expected content.
 - The new routes exist: unauthenticated `/api/chess/explain` and `/api/chess/profile` both return
   `401`; `/api/health` and the portal rewrite remain healthy.
-- `/sw.js` is v27 and the new hashed chess chunk is served.
+- `/sw.js` is v28 and the new hashed chess chunk is served.
 - Production Neon contains `chess_explanation`, `chess_explanation_vote` and `chess_llm_usage`,
   so migration `0007_chess_explanations.sql` ran on boot.
 - **Not yet verified live:** an authenticated explanation request from the portal UI. That needs
   a signed-in browser session and a real sign-in code; the server route, provider call, cache,
   votes and budget are covered by local API tests and the template UI by a browser check.
+- A first live explanation was rejected by the grounding check despite DeepSeek being called
+  (`chess_llm_usage` showed two calls and no cached explanation). The validator treated prose
+  square references such as "the rook on d8" as unnamed pawn moves. Commit `a34f0fa` accepts
+  squares drawn from validated lines for bare-square references, strengthens the 2–4 sentence
+  instruction, and reports the fallback reason (`invalid_answer`, `provider_error`, `budget`,
+  `no_key`) plus a detail in the API response and review UI. The worker was bumped to v28.
 
 ### Verified in a real browser for the two top menus and the collage maker
 
