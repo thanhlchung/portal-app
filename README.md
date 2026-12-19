@@ -37,11 +37,11 @@ verified against production.
 FR-7 coach explanations are deployed (commit `01186f1`; the grounded-square-reference fallback fix is `a34f0fa`). The live API reports
 `explanation: { mode: "llm", model: "deepseek-flash" }`; `/api/chess/explain` is present and
 returns 401 without a session; and the production Neon database has the `chess_explanation`,
-`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v30. A direct
+`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v31. A direct
 DeepSeek call succeeded. The owner confirmed the authenticated live path in Chrome: the review
 shows **AI coach · cached** with a grounded explanation. The explanation section now also has
 First / Previous / Next / Last controls that step the same board, for readers who do not parse SAN;
-worker v30 carries them. Without a key the same route deliberately falls back to the deterministic
+the current worker carries them. Without a key the same route deliberately falls back to the deterministic
 template.
 
 ---
@@ -290,7 +290,9 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   and piece labels, the SAN move field and the existing move announcements remain. The board's
   piece drag handles are removed from the tab order (pointer drag still works), selected/hint
   states get white/black contrast rings, and the Forest notation and light-theme gold text were
-  corrected. An automated test asserts every text token pair and board notation meets 4.5:1.
+  corrected. An automated test asserts every text token pair and board notation meets 4.5:1. The
+  checked-king marker now uses the same large outer-ring geometry as a capturable-target marker
+  (red instead of black), so it is not hidden behind the king.
 - **One portal account.** `/api/chess/profile` stores one JSONB document per user. The sync
   bridge uploads changes, reconciles a new device against the server copy, and asks which copy to
   keep when both have genuinely different progress. Signing out of the portal clears the chess
@@ -326,6 +328,8 @@ same Neon/Postgres database; it has no second account system, OTP service or API
 ![Requesting a coach explanation and stepping through the line](/docs/screenshots/chess-explanation.png)
 
 ![Keyboard board navigation in the chess trainer](/docs/screenshots/chess-a11y-keyboard.png)
+
+![Enlarged red check ring around the checked king](/docs/screenshots/chess-check-ring.png)
 
 ## Commands
 

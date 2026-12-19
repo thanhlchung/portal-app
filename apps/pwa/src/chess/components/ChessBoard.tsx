@@ -196,9 +196,11 @@ export function ChessBoard({
       }
     }
     if (checkSquare) {
+      // Same outer ring geometry as a capturable target, red instead of black,
+      // so the checked king is as obvious as a piece that can be taken.
       add(checkSquare, {
         backgroundImage:
-          "radial-gradient(circle, #b33b30 0 34%, #fffdf8 36% 42%, transparent 44%)",
+          "radial-gradient(circle, transparent 0 54%, #fffdf8 56% 64%, #b33b30 66% 78%, transparent 80%)",
       });
     }
     return styles;
