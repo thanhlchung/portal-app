@@ -37,11 +37,11 @@ verified against production.
 FR-7 coach explanations are deployed (commit `01186f1`; the grounded-square-reference fallback fix is `a34f0fa`). The live API reports
 `explanation: { mode: "llm", model: "deepseek-flash" }`; `/api/chess/explain` is present and
 returns 401 without a session; and the production Neon database has the `chess_explanation`,
-`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v29. A direct
+`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v30. A direct
 DeepSeek call succeeded. The owner confirmed the authenticated live path in Chrome: the review
 shows **AI coach · cached** with a grounded explanation. The explanation section now also has
 First / Previous / Next / Last controls that step the same board, for readers who do not parse SAN;
-worker v29 carries them. Without a key the same route deliberately falls back to the deterministic
+worker v30 carries them. Without a key the same route deliberately falls back to the deterministic
 template.
 
 ---
@@ -285,6 +285,12 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   The response carries its source; the UI labels AI versus template answers. The explanation
   section also has First / Previous / Next / Last step controls, with the current move shown, so
   the board can be followed without reading chess notation.
+- **Accessibility.** The board is a single keyboard stop: arrow keys move a square cursor,
+  Enter/Space selects or moves, and a live region announces the square, piece and state. Square
+  and piece labels, the SAN move field and the existing move announcements remain. The board's
+  piece drag handles are removed from the tab order (pointer drag still works), selected/hint
+  states get white/black contrast rings, and the Forest notation and light-theme gold text were
+  corrected. An automated test asserts every text token pair and board notation meets 4.5:1.
 - **One portal account.** `/api/chess/profile` stores one JSONB document per user. The sync
   bridge uploads changes, reconciles a new device against the server copy, and asks which copy to
   keep when both have genuinely different progress. Signing out of the portal clears the chess
@@ -302,13 +308,14 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   is GPL). The module's license and notices are in `apps/pwa/src/chess/`, and the engine's are in
   `apps/pwa/public/engine/COPYING.txt`. The portal itself has no declared license, so incorporating
   this module is a licensing decision the repository owner should make before distributing it.
-- **Tests:** the chess core's 56 tests, its 56 PWA tests, the API profile/import/explanation
+- **Tests:** the chess core's 56 tests, its 111 PWA tests, the API profile/import/explanation
   integration tests, and the portal's chess browser smoke cover the port; the smoke now includes
   an import, real Stockfish analysis and the Personal mode. Provider fetching is unit-tested for
   Lichess/Chess.com normalization and 429 backoff; explanation tests cover legal-line grounding,
   invented-move fallback, caching, voting, the rendered prompt and the budget ceiling. The
   explanation UI and its new step-through controls were browser-checked through the template path
-  at the device's 512 dp width. The original full chess
+  at the device's 512 dp width, and keyboard board navigation was exercised through a real move.
+  The original full chess
   browser suite was not moved wholesale; the source and its feature-level checks remain in
   `~/chess`.
 
@@ -318,13 +325,15 @@ same Neon/Postgres database; it has no second account system, OTP service or API
 
 ![Requesting a coach explanation and stepping through the line](/docs/screenshots/chess-explanation.png)
 
+![Keyboard board navigation in the chess trainer](/docs/screenshots/chess-a11y-keyboard.png)
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | API (watch mode) + PWA dev server together |
 | `pnpm dev:api` / `pnpm dev:pwa` | Run one side only |
-| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 collage-maker port tests + 56 chess PWA tests + 56 chess-core tests |
+| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 collage-maker port tests + 111 chess PWA tests + 56 chess-core tests |
 | `pnpm typecheck` | Typecheck every package |
 | `pnpm build` | Production PWA build, including the chess second document |
 | `pnpm --filter @portal/pwa test:chess` | Only the ported chess PWA unit tests |

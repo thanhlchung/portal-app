@@ -1,9 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
 import { Chessboard, defaultPieces } from "react-chessboard";
 import type { CSSProperties } from "react";
 import type { Color } from "@chess/core";
 import type { BoardTheme } from "../lib/boardThemes.ts";
+import { initialKeyboardSquare, nextKeyboardSquare } from "../lib/boardKeyboard.ts";
 
 export interface MovePair {
   from: string;
@@ -100,6 +101,9 @@ export function ChessBoard({
   const position = useMemo(() => new Chess(fen), [fen]);
   const [hoverSquare, setHoverSquare] = useState<string | null>(null);
   const [dragSource, setDragSource] = useState<string | null>(null);
+  const [cursor, setCursor] = useState(() => initialKeyboardSquare(selected, orientation));
+  const [keyboardFocused, setKeyboardFocused] = useState(false);
+  const frameRef = useRef<HTMLDivElement | null>(null);
   const dragTargets = useMemo((): string[] => {
     if (!dragSource) return [];
     try {
@@ -112,6 +116,21 @@ export function ChessBoard({
   }, [dragSource, position]);
   const activeSource = dragSource ?? selected;
   const shownTargets = dragSource ? dragTargets : legalTargets;
+  // The library makes every piece a draggable focus target. The board frame
+  // now owns keyboard navigation, so keep those handles out of the tab order
+  // while leaving pointer/touch drag intact.
+  useEffect(() => {
+    const root = frameRef.current;
+    if (!root) return;
+    for (const node of root.querySelectorAll<HTMLElement>('[aria-roledescription="draggable"]')) {
+      node.tabIndex = -1;
+    }
+  });
+
+  useEffect(() => {
+    if (selected) setCursor(selected);
+  }, [selected]);
+
   const checkSquare = useMemo(() => {
     try {
       return position.inCheck() ? findKing(position, position.turn()) : null;
@@ -131,15 +150,24 @@ export function ChessBoard({
       add(lastMove.from, { boxShadow: tint });
       add(lastMove.to, { boxShadow: tint });
     }
+    // Theme accents alone can be under 3:1 on one of the two square colours.
+    // Pair every state with a white/black inner ring so it survives light and
+    // dark squares, while retaining the theme colour as the outer accent.
+    const contrastRing = "inset 0 0 0 2px #fffdf8, inset 0 0 0 4px #0b1510";
     if (activeSource) {
       add(activeSource, {
         backgroundColor: `color-mix(in srgb, ${theme.select} 32%, transparent)`,
         outline: `3px solid ${theme.select}`,
-        outlineOffset: "-3px",
+        outlineOffset: "-5px",
+        boxShadow: `${contrastRing}${styles[activeSource]?.boxShadow ? `, ${styles[activeSource].boxShadow}` : ""}`,
       });
     }
     if (hintSquare) {
-      add(hintSquare, { outline: `3px solid ${theme.hint}`, outlineOffset: "-3px" });
+      add(hintSquare, {
+        outline: `3px solid ${theme.hint}`,
+        outlineOffset: "-5px",
+        boxShadow: `${contrastRing}${styles[hintSquare]?.boxShadow ? `, ${styles[hintSquare].boxShadow}` : ""}`,
+      });
     }
 
     if (
@@ -161,15 +189,16 @@ export function ChessBoard({
       for (const target of shownTargets) {
         const occupied = colorOfSquare(targetChess, target) !== null;
         const dot = occupied
-          ? `radial-gradient(circle, transparent 0 62%, rgba(15, 23, 18, 0.44) 64% 74%, transparent 76%)`
-          : `radial-gradient(circle, rgba(15, 23, 18, 0.46) 0 16%, transparent 18%)`;
+          ? `radial-gradient(circle, transparent 0 54%, #fffdf8 56% 64%, #0b1510 66% 78%, transparent 80%)`
+          : `radial-gradient(circle, #0b1510 0 12%, #fffdf8 14% 24%, transparent 26%)`;
         const existing = styles[target]?.backgroundImage;
         add(target, { backgroundImage: existing ? `${existing}, ${dot}` : dot });
       }
     }
     if (checkSquare) {
       add(checkSquare, {
-        backgroundImage: "radial-gradient(circle, rgba(196, 52, 38, 0.72) 0 38%, transparent 62%)",
+        backgroundImage:
+          "radial-gradient(circle, #b33b30 0 34%, #fffdf8 36% 42%, transparent 44%)",
       });
     }
     return styles;
@@ -186,6 +215,24 @@ export function ChessBoard({
   ]);
 
   const allowDragging = movable !== "none";
+
+  const cursorPiece = useMemo(() => {
+    try {
+      const piece = position.get(cursor as Square);
+      return piece ? { pieceType: `${piece.color}${piece.type.toUpperCase()}` } : null;
+    } catch {
+      return null;
+    }
+  }, [position, cursor]);
+
+  const cursorLabel = useMemo(() => {
+    const parts = [squareDescription(cursor, cursorPiece)];
+    if (activeSource === cursor) parts.push("selected");
+    if (shownTargets.includes(cursor)) parts.push("legal move");
+    if (hintSquare === cursor) parts.push("hint");
+    if (checkSquare === cursor) parts.push("in check");
+    return parts.join(", ");
+  }, [activeSource, checkSquare, cursor, cursorPiece, hintSquare, shownTargets]);
 
   const pieces = useMemo(() => {
     const labelled: Record<
@@ -208,15 +255,46 @@ export function ChessBoard({
     return labelled;
   }, []);
 
+  function handleBoardKeyDown(event: React.KeyboardEvent<HTMLDivElement>): void {
+    if (event.target !== event.currentTarget) return;
+    const target = nextKeyboardSquare(cursor, event.key, orientation);
+    if (target) {
+      event.preventDefault();
+      setCursor(target);
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      onSquareClick(cursor);
+    }
+  }
+
   return (
     <div
+      ref={frameRef}
       className="board-frame"
       role="group"
+      tabIndex={0}
       aria-label={
         ariaLabel ??
         (orientation === "white" ? "Chess board, you play White" : "Chess board, you play Black")
       }
+      aria-describedby={`${id}-keyboard-help`}
+      onKeyDown={handleBoardKeyDown}
+      onFocus={() => setKeyboardFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setKeyboardFocused(false);
+        }
+      }}
     >
+      <span id={`${id}-keyboard-help`} className="sr-only">
+        Chess board. Use the arrow keys to move the cursor between squares. Press Enter or Space to
+        select a piece or make a move. You can also type a move such as Nf3 in the move field.
+      </span>
+      <span className="sr-only" aria-live="polite" aria-atomic="true">
+        {keyboardFocused ? cursorLabel : ""}
+      </span>
       <Chessboard
         options={{
           id,
@@ -244,6 +322,9 @@ export function ChessBoard({
               style={{ width: "100%", height: "100%", ...squareStyles[square] }}
             >
               {children}
+              {keyboardFocused && cursor === square && (
+                <span className="keyboard-cursor" aria-hidden="true" />
+              )}
               <span className="sr-only">{squareDescription(square, piece)}</span>
             </div>
           ),
@@ -267,11 +348,15 @@ export function ChessBoard({
           },
           onMouseOverSquare: ({ square }) => setHoverSquare(square),
           onMouseOutSquare: () => setHoverSquare(null),
-          onSquareClick: ({ square }) => onSquareClick(square),
+          onSquareClick: ({ square }) => {
+            setCursor(square);
+            onSquareClick(square);
+          },
           onPieceDrop: ({ sourceSquare, targetSquare, piece }) => {
             setDragSource(null);
             setHoverSquare(null);
             if (!targetSquare || movable === "none") return false;
+            setCursor(targetSquare);
             if (isPromotion(piece.pieceType, targetSquare)) {
               // The parent decides whether this move is legal; showing the
               // picker is harmless if it turns out not to be.

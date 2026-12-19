@@ -18,7 +18,7 @@ export const BOARD_THEMES: Record<BoardThemeId, BoardTheme> = {
     light: "#eee5d3",
     dark: "#5d7e63",
     notationOnLight: "#4e6d55",
-    notationOnDark: "#f1e9d7",
+    notationOnDark: "#ffffff",
     select: "#e9b949",
     hint: "#4aa3df",
   },

@@ -845,7 +845,7 @@ Render pipeline. Verified against the live URLs:
   `/engine/stockfish.wasm.js` all return 200.
 - `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
   `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
-- `/sw.js` is v29 after the explanation step-controls changes and lists `/chess.html` as a second document.
+- `/sw.js` is v30 after the accessibility pass and lists `/chess.html` as a second document.
 - The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
   `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
   remain healthy.
@@ -863,7 +863,7 @@ Commit `01186f1` added FR-7 and was deployed through the same pipeline. Verified
   `thinking: {"type":"disabled"}` returned the expected content.
 - The new routes exist: unauthenticated `/api/chess/explain` and `/api/chess/profile` both return
   `401`; `/api/health` and the portal rewrite remain healthy.
-- `/sw.js` is v29 and the new hashed chess chunk is served.
+- `/sw.js` is v29 at that deployment and the new hashed chess chunk is served.
 - Production Neon contains `chess_explanation`, `chess_explanation_vote` and `chess_llm_usage`,
   so migration `0007_chess_explanations.sql` ran on boot.
 - The authenticated live explanation was confirmed by the signed-in owner: the review showed
@@ -879,6 +879,24 @@ Commit `01186f1` added FR-7 and was deployed through the same pipeline. Verified
   move and index) on the same board as the Solution tab, with worker v29. This makes the
   notation navigable for readers unfamiliar with SAN; a headless 512 dp browser check stepped
   0/6 → 1/6 → 6/6 → 5/6 against the explanation.
+
+### Board accessibility pass (verified 2026-12-19)
+
+- The board frame is now a single keyboard stop with an arrow-key square cursor, Enter/Space
+  selection/activation and a live square/piece/state description. The help text is associated with
+  the frame; the library's 19 draggable piece handles are removed from the tab order (pointer and
+  touch drag still work).
+- The existing SAN move field, square/piece screen-reader labels and TrainScreen move announcements
+  remain. A headless 512 dp browser move selected the white rook on e6 with Enter, arrowed to e7
+  and played Rxe7; the opponent reply followed.
+- Contrast: light-theme `--gold` moved to #8a5d14 (4.88 on page, 5.65 on elevated, 4.69 on
+  gold-soft); Forest board notation moved to white (4.54 on its dark square). Selected/hint states
+  now add a white/black inner ring, legal-move and check markers use the same two-tone contrast,
+  and the keyboard cursor is a white/black dashed ring. `a11y.spec.ts` automates the 4.5:1 check
+  for every design-token pair and all four board themes.
+- 111 chess PWA tests now pass (including the contrast and keyboard-navigation specs); worker v30.
+- Not tested with a physical screen reader in this environment. The ARIA labels, live region,
+  tab order and keyboard path were verified in Chromium DOM.
 
 ### Verified in a real browser for the two top menus and the collage maker
 

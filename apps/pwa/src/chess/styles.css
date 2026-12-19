@@ -22,7 +22,7 @@
   --accent-press: #15553f;
   --accent-soft: #e2f0e8;
   --accent-contrast: #fffdf7;
-  --gold: #b78228;
+  --gold: #8a5d14;
   --gold-soft: #f5e7c8;
   --danger: #b33b30;
   --danger-soft: #f9e6e2;
@@ -921,6 +921,24 @@ button:disabled {
   border-radius: 14px;
   background: var(--board-edge);
   user-select: none;
+}
+
+.board-frame:focus-visible {
+  outline-offset: 3px;
+}
+
+.square-layer {
+  position: relative;
+}
+
+.keyboard-cursor {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  border: 2px dashed #fffdf8;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 2px #0b1510;
+  pointer-events: none;
 }
 
 .board-footer {
