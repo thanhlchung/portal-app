@@ -69,7 +69,7 @@ describe("checkAlternative", () => {
     expect(result).toMatchObject({ accepted: true, beforeCp: 200, afterCp: 150 });
   });
 
-  it("returns the engine refutation line for a rejected move", async () => {
+  it("returns the engine best line before and refutation after a rejected move", async () => {
     const evaluate = vi
       .fn()
       .mockResolvedValueOnce(score({ sideToMove: "w", value: 300, pv: ["d2d4", "e5"] }))
@@ -83,6 +83,7 @@ describe("checkAlternative", () => {
       checkmate: false,
       evaluator: { evaluate },
     });
+    expect(result.bestLine).toEqual(["d2d4", "e5"]);
     expect(result.refutation).toEqual(["d8h4", "e1f2"]);
   });
 

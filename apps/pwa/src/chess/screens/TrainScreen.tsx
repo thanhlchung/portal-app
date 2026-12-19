@@ -318,6 +318,8 @@ export function TrainScreen({ active }: { active: boolean }) {
       wrongMove?: string;
       wrongEvalCp?: number;
       bestEvalCp?: number;
+      wrongFen?: string;
+      bestLine?: string[];
       refutation?: string[];
       engineError?: string;
     } = {},
@@ -346,6 +348,8 @@ export function TrainScreen({ active }: { active: boolean }) {
       ...(extras.wrongMove ? { wrongMove: extras.wrongMove } : {}),
       ...(extras.wrongEvalCp !== undefined ? { wrongEvalCp: extras.wrongEvalCp } : {}),
       ...(extras.bestEvalCp !== undefined ? { bestEvalCp: extras.bestEvalCp } : {}),
+      ...(extras.wrongFen ? { wrongFen: extras.wrongFen } : {}),
+      ...(extras.bestLine ? { bestLine: extras.bestLine } : {}),
       ...(extras.refutation ? { refutation: extras.refutation } : {}),
     });
     profileRef.current = outcome.profile;
@@ -979,6 +983,8 @@ export function TrainScreen({ active }: { active: boolean }) {
           ...(move ? { wrongMove: move.san } : {}),
           ...(check.beforeCp !== undefined ? { bestEvalCp: check.beforeCp } : {}),
           ...(check.afterCp !== undefined ? { wrongEvalCp: check.afterCp } : {}),
+          wrongFen: beforeFen,
+          ...(check.bestLine ? { bestLine: check.bestLine } : {}),
           ...(check.refutation ? { refutation: check.refutation } : {}),
           ...(check.error ? { engineError: check.error } : {}),
         });

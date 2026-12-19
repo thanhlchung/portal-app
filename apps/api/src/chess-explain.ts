@@ -10,7 +10,7 @@ import { Chess, type Move } from "chess.js";
  * the model names is one of the legal moves it was given. If anything is not
  * grounded, the caller falls back to a deterministic template.
  */
-export const EXPLANATION_PROMPT_VERSION = "explain-v1";
+export const EXPLANATION_PROMPT_VERSION = "explain-v2";
 export const DEFAULT_MAX_OUTPUT_TOKENS = 250;
 export const DEFAULT_MONTHLY_BUDGET_USD = 5;
 
@@ -25,6 +25,8 @@ export interface ExplanationInput {
   solverColor: "w" | "b";
   solution: string[];
   wrongMove?: string;
+  wrongFen?: string;
+  bestLine?: string[];
   refutation?: string[];
   bestEvalCp?: number;
   wrongEvalCp?: number;
@@ -40,7 +42,11 @@ export interface ExplanationContext {
   setupSan: string;
   solutionSan: string[];
   solverLineSan: string[];
+  /** Position the explanation is about: the start for "idea", the miss for "wrong". */
+  positionFen: string;
   wrongMoveSan?: string;
+  /** Best engine line from positionFen, in SAN. */
+  bestLineSan: string[];
   refutationSan: string[];
   bestEvalCp?: number;
   wrongEvalCp?: number;
@@ -90,6 +96,10 @@ function stripMoveDecoration(move: string): string {
   return move.replace(/[!?]+$/g, "").replace(/[+#]+$/g, "");
 }
 
+function positionKey(fen: string): string {
+  return fen.split(" ").slice(0, 4).join(" ");
+}
+
 /** Build and validate the exact legal move vocabulary available to the model. */
 export function buildExplanationContext(input: ExplanationInput): ExplanationContext {
   if (input.solution.length < 2) {
@@ -116,24 +126,63 @@ export function buildExplanationContext(input: ExplanationInput): ExplanationCon
   const setupSan = solutionSan[0]!;
   const solverLineSan = solutionSan.slice(1);
 
+  // Record every position along the stored line so a later miss can find its
+  // matching continuation (ignoring clocks, which differ after real play).
+  const linePositions: string[] = [];
+  {
+    const lineBoard = new Chess(input.fen);
+    linePositions.push(positionKey(lineBoard.fen()));
+    for (const uci of input.solution) {
+      if (!applyUci(lineBoard, uci)) {
+        throw new ChessExplanationError(400, "invalid_line", "The puzzle line contains an illegal move.");
+      }
+      linePositions.push(positionKey(lineBoard.fen()));
+    }
+  }
+
   let wrongMoveSan: string | undefined;
   let refutationSan: string[] = [];
+  let wrongBaseFen = positionFenAfterSetup(input);
+  let bestLineSan: string[] = [];
   if (input.wrongMove) {
-    const afterSetup = new Chess(input.fen);
-    if (!applyUci(afterSetup, input.solution[0]!)) {
-      throw new ChessExplanationError(400, "invalid_line", "The setup move is illegal.");
+    let wrongBase: Chess;
+    let wrongFen = input.wrongFen;
+    if (!wrongFen) {
+      wrongFen = positionAfterSetupFen(input);
     }
-    const wrong = applyAny(afterSetup, input.wrongMove);
+    try {
+      wrongBase = new Chess(wrongFen);
+    } catch {
+      throw new ChessExplanationError(400, "invalid_position", "The miss position is not valid.");
+    }
+    if (wrongBase.turn() !== input.solverColor) {
+      throw new ChessExplanationError(400, "wrong_side", "The miss position is not the player's turn.");
+    }
+    wrongBaseFen = wrongFen;
+    const wrong = applyAny(wrongBase, input.wrongMove);
     if (!wrong) {
       throw new ChessExplanationError(400, "invalid_move", "The explained move is not legal in the position.");
     }
     wrongMoveSan = wrong.san;
     for (const uci of input.refutation ?? []) {
-      const reply = applyUci(afterSetup, uci);
+      const reply = applyUci(wrongBase, uci);
       if (!reply) {
         throw new ChessExplanationError(400, "invalid_refutation", "The refutation contains an illegal move.");
       }
       refutationSan.push(reply.san);
+    }
+    if (input.bestLine && input.bestLine.length > 0) {
+      const bestBoard = new Chess(wrongBaseFen);
+      for (const uci of input.bestLine) {
+        const best = applyUci(bestBoard, uci);
+        if (!best) {
+          throw new ChessExplanationError(400, "invalid_best_line", "The best line contains an illegal move.");
+        }
+        bestLineSan.push(best.san);
+      }
+    } else {
+      const at = linePositions.indexOf(positionKey(wrongBaseFen));
+      if (at !== -1) bestLineSan = solutionSan.slice(at);
     }
   }
 
@@ -142,6 +191,8 @@ export function buildExplanationContext(input: ExplanationInput): ExplanationCon
       const san = solutionSan[index];
       return san ? [san, uci] : [uci];
     })
+      .concat(input.bestLine ?? [])
+      .concat(bestLineSan)
       .concat(wrongMoveSan ? [wrongMoveSan] : [])
       .concat(input.refutation ?? [])
       .concat(refutationSan),
@@ -156,12 +207,26 @@ export function buildExplanationContext(input: ExplanationInput): ExplanationCon
     setupSan,
     solutionSan,
     solverLineSan,
+    positionFen: input.kind === "wrong" ? wrongBaseFen : input.fen,
     ...(wrongMoveSan ? { wrongMoveSan } : {}),
+    bestLineSan,
     refutationSan,
     ...(input.bestEvalCp !== undefined ? { bestEvalCp: input.bestEvalCp } : {}),
     ...(input.wrongEvalCp !== undefined ? { wrongEvalCp: input.wrongEvalCp } : {}),
     allowedMoves,
   };
+}
+
+function positionFenAfterSetup(input: ExplanationInput): string {
+  return positionKey(positionAfterSetupFen(input));
+}
+
+function positionAfterSetupFen(input: ExplanationInput): string {
+  const afterSetup = new Chess(input.fen);
+  if (!applyUci(afterSetup, input.solution[0]!)) {
+    throw new ChessExplanationError(400, "invalid_line", "The setup move is illegal.");
+  }
+  return afterSetup.fen();
 }
 
 export function explanationCacheKey(context: ExplanationContext, model: string): string {
@@ -175,7 +240,9 @@ export function explanationCacheKey(context: ExplanationContext, model: string):
         fen: context.fen,
         solverColor: context.solverColor,
         solutionSan: context.solutionSan,
+        positionFen: context.positionFen,
         wrongMoveSan: context.wrongMoveSan ?? null,
+        bestLineSan: context.bestLineSan,
         refutationSan: context.refutationSan,
         bestEvalCp: context.bestEvalCp ?? null,
         wrongEvalCp: context.wrongEvalCp ?? null,
@@ -204,11 +271,14 @@ export function buildExplanationMessages(context: ExplanationContext): {
       : "";
   const lines = [
     `Task: ${context.kind === "idea" ? "explain the key tactical idea of this puzzle" : "explain why the player's move is not the best"}.`,
-    `Position FEN: ${context.fen}`,
+    `Position FEN: ${context.positionFen}`,
     `Player to move: ${context.solverColor === "w" ? "White" : "Black"}`,
     context.theme ? `Theme: ${context.theme}` : "",
-    `Opponent's setup move: ${context.setupSan}`,
-    `Winning line (SAN): ${context.solverLineSan.join(" ")}`,
+    context.kind === "idea" ? `Opponent's setup move: ${context.setupSan}` : "",
+    context.kind === "idea" ? `Winning line (SAN): ${context.solverLineSan.join(" ")}` : "",
+    context.kind === "wrong" && context.bestLineSan.length > 0
+      ? `Engine best line at this position (SAN): ${context.bestLineSan.join(" ")}`
+      : "",
     context.wrongMoveSan ? `Player's move: ${context.wrongMoveSan}` : "",
     context.refutationSan.length > 0
       ? `Engine refutation (SAN): ${context.refutationSan.join(" ")}`
@@ -227,14 +297,14 @@ export function buildExplanationMessages(context: ExplanationContext): {
 export function buildTemplateExplanation(context: ExplanationContext): string {
   const theme = context.theme?.trim();
   if (context.kind === "wrong" && context.wrongMoveSan) {
-    const best = context.solverLineSan.join(" ");
+    const best = context.bestLineSan.join(" ");
     const refutation = context.refutationSan[0];
     const evalLine =
       context.bestEvalCp !== undefined && context.wrongEvalCp !== undefined
         ? ` Stockfish rated the position ${formatCp(context.bestEvalCp)} before your move and ${formatCp(context.wrongEvalCp)} after it.`
         : "";
     const themeLine = theme ? ` The pattern to recognise is ${theme}.` : "";
-    return `Your move ${context.wrongMoveSan} does not keep the winning advantage. The engine prefers ${best}.${refutation ? ` After ${context.wrongMoveSan}, the refutation begins with ${refutation}.` : ""}${evalLine}${themeLine}`;
+    return `Your move ${context.wrongMoveSan} does not keep the winning advantage.${best ? ` The engine prefers ${best}.` : ""}${refutation ? ` After ${context.wrongMoveSan}, the refutation begins with ${refutation}.` : ""}${evalLine}${themeLine}`;
   }
   const first = context.solverLineSan[0];
   const rest = context.solverLineSan.slice(1);

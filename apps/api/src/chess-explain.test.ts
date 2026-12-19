@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
+import { Chess } from "chess.js";
 import {
   ChessExplanationError,
   buildExplanationContext,
@@ -55,10 +56,38 @@ describe("explanation grounding", () => {
     const context = buildExplanationContext(WRONG);
     assert.equal(context.wrongMoveSan, "g4");
     assert.deepEqual(context.refutationSan, ["Qh4#"]);
+    assert.deepEqual(context.bestLineSan, ["d4"]);
     const template = buildTemplateExplanation(context);
     assert.match(template, /g4/);
     assert.match(template, /d4/);
     assert.match(template, /Qh4#/);
+    const prompt = buildExplanationMessages(context);
+    assert.match(prompt.user, /Engine best line at this position \(SAN\): d4/);
+    assert.doesNotMatch(prompt.user, /Winning line \(SAN\)/);
+  });
+
+  it("accepts a later miss at its real position instead of applying it after setup", () => {
+    const line = ["f2g3", "e6e7", "b2b1", "b3c1", "b1c1", "h6c1"];
+    const board = new Chess("r6k/pp2r2p/4Rp1Q/3p4/8/1N1P2R1/PqP2bPP/7K b - - 0 24");
+    for (const uci of line.slice(0, 3)) board.move(uci);
+    const wrongFen = board.fen();
+    const context = buildExplanationContext({
+      puzzleId: "later-miss",
+      kind: "wrong",
+      fen: "r6k/pp2r2p/4Rp1Q/3p4/8/1N1P2R1/PqP2bPP/7K b - - 0 24",
+      solverColor: "w",
+      solution: line,
+      wrongMove: "Qc1",
+      wrongFen,
+      refutation: ["b1c1"],
+      theme: "Forks",
+    });
+    assert.equal(context.positionFen, wrongFen);
+    assert.equal(context.wrongMoveSan, "Qc1");
+    assert.deepEqual(context.bestLineSan, ["Nc1", "Qxc1+", "Qxc1"]);
+    assert.deepEqual(context.refutationSan, ["Qxc1+"]);
+    const prompt = buildExplanationMessages(context);
+    assert.match(prompt.user, new RegExp(`Position FEN: ${wrongFen.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`));
   });
 
   it("rejects an illegal solution or wrong move", () => {

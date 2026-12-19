@@ -124,6 +124,10 @@ export interface Attempt {
   wrongMove?: string;
   wrongEvalCp?: number;
   bestEvalCp?: number;
+  /** FEN immediately before the rejected move. */
+  wrongFen?: string;
+  /** Engine best line from that position, in UCI. */
+  bestLine?: string[];
   /** Engine refutation line after a rejected move, in UCI. */
   refutation?: string[];
 }
@@ -206,6 +210,8 @@ export interface RecordAttemptInput {
   wrongMove?: string;
   wrongEvalCp?: number;
   bestEvalCp?: number;
+  wrongFen?: string;
+  bestLine?: string[];
   refutation?: string[];
   now?: Date;
 }
@@ -275,6 +281,8 @@ export function recordAttempt(profile: Profile, input: RecordAttemptInput): Reco
     ...(input.wrongMove ? { wrongMove: input.wrongMove } : {}),
     ...(input.wrongEvalCp !== undefined ? { wrongEvalCp: input.wrongEvalCp } : {}),
     ...(input.bestEvalCp !== undefined ? { bestEvalCp: input.bestEvalCp } : {}),
+    ...(input.wrongFen ? { wrongFen: input.wrongFen } : {}),
+    ...(input.bestLine && input.bestLine.length > 0 ? { bestLine: input.bestLine } : {}),
     ...(input.refutation && input.refutation.length > 0
       ? { refutation: input.refutation }
       : {}),

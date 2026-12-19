@@ -1,5 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { getTheme, type ReviewStep, type ThemeId } from "@chess/core";
+import { deriveWrongFen } from "../lib/wrongPosition";
 import {
   IconCheck,
   IconChevronLeft,
@@ -214,6 +215,11 @@ export function ReviewDock({
     .map((step) => step.move?.uci)
     .filter((uci): uci is string => Boolean(uci));
   const primaryTheme = themes[0] ? getTheme(themes[0]).name : undefined;
+  const wrongFen =
+    result.wrongFen ??
+    (result.wrongMove && initialFen
+      ? deriveWrongFen(initialFen, result.movesPlayed, result.wrongMove)
+      : null);
 
   const headline = placementDone ? "Placement done" : solved ? "Solved" : "Missed";
   const nextVisible = placementDone ? "Start" : sessionComplete ? "Finish session" : "Next";
@@ -441,6 +447,8 @@ export function ReviewDock({
                   solverColor={solverColor}
                   solution={solution}
                   {...(result.wrongMove ? { wrongMove: result.wrongMove } : {})}
+                  {...(wrongFen ? { wrongFen } : {})}
+                  {...(result.bestLine ? { bestLine: result.bestLine } : {})}
                   {...(result.refutation ? { refutation: result.refutation } : {})}
                   {...(result.bestEvalCp !== undefined ? { bestEvalCp: result.bestEvalCp } : {})}
                   {...(result.wrongEvalCp !== undefined ? { wrongEvalCp: result.wrongEvalCp } : {})}

@@ -27,6 +27,8 @@ export interface ExplanationRequest {
   solverColor: "w" | "b";
   solution: string[];
   wrongMove?: string;
+  wrongFen?: string;
+  bestLine?: string[];
   refutation?: string[];
   bestEvalCp?: number;
   wrongEvalCp?: number;

@@ -845,7 +845,7 @@ Render pipeline. Verified against the live URLs:
   `/engine/stockfish.wasm.js` all return 200.
 - `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
   `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
-- `/sw.js` is v31 after the check-ring follow-up and lists `/chess.html` as a second document.
+- `/sw.js` is v32 after the later-miss explanation fix and lists `/chess.html` as a second document.
 - The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
   `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
   remain healthy.
@@ -895,6 +895,13 @@ Commit `01186f1` added FR-7 and was deployed through the same pipeline. Verified
   and the keyboard cursor is a white/black dashed ring. `a11y.spec.ts` automates the 4.5:1 check
   for every design-token pair and all four board themes.
 - 111 chess PWA tests now pass (including the contrast and keyboard-navigation specs); worker v30.
+- Follow-up: a miss later in a line returned `invalid_move` because the API applied the rejected
+  move immediately after the setup. The attempt now stores `wrongFen` (the FEN before the miss) and
+  the engine best line; old attempts derive the FEN from `movesPlayed`, and a wrong position that
+  lies on the stored line reuses that continuation as its best line. The prompt is built at that
+  position; the route accepts up to 64 PV plies. Verified in the browser with a Qc1 miss after
+  Rxe7/Qb1+ (11-move best line, 21-move refutation). Worker v32. API errors now carry the server's
+  human message rather than only the code.
 - Follow-up: the check marker used the same 34% disc as before and was mostly hidden by the king.
   It now uses the capturable-target ring geometry (`transparent 0–54%, white 56–64%, red 66–78%`),
   so the checked king is as obvious as a piece that can be taken. Worker v31.

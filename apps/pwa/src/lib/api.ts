@@ -18,8 +18,9 @@ export class ApiError extends Error {
   constructor(
     readonly status: number,
     readonly code: string,
+    detail?: string,
   ) {
-    super(code);
+    super(detail || code);
     this.name = "ApiError";
   }
 }
@@ -35,7 +36,9 @@ export async function unwrap<T>(response: {
     try {
       const body = (await response.json()) as { error?: string; message?: string };
       code = body.error ?? body.message ?? code;
-    } catch {
+      throw new ApiError(response.status, code, body.message);
+    } catch (error) {
+      if (error instanceof ApiError) throw error;
       // Non-JSON error body (proxy 502, offline, etc.) — keep the status code.
     }
     throw new ApiError(response.status, code);
