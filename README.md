@@ -37,7 +37,7 @@ verified against production.
 FR-7 coach explanations are deployed (commit `01186f1`; the grounded-square-reference fallback fix is `a34f0fa`). The live API reports
 `explanation: { mode: "llm", model: "deepseek-flash" }`; `/api/chess/explain` is present and
 returns 401 without a session; and the production Neon database has the `chess_explanation`,
-`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v40. A direct
+`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v41. A direct
 DeepSeek call succeeded. The owner confirmed the authenticated live path in Chrome: the review
 shows **AI coach · cached** with a grounded explanation. The explanation section now also has
 First / Previous / Next / Last controls that step the same board, for readers who do not parse SAN;
@@ -271,6 +271,9 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   analyses the player's moves with the same Stockfish worker while not training, flags >= 2-pawn
   blunders and missed wins, and turns each flagged moment into a personal puzzle with the engine's
   best line, an estimated rating and heuristic theme tags. A Personal training mode selects them.
+  Personal puzzles require that stored engine line (or checkmate): a different, even equally
+  winning, move is rejected and consumes an attempt. Ordinary, daily, theme and review puzzles
+  keep the equally-winning alternate check.
 - **Weakness profile and bias:** imported blunders and missed wins are grouped by opening,
   middlegame and endgame, and flagged for time pressure. Weak-theme selection now includes
   imported blunder themes, and the share of mixed practice reserved for weak themes is configurable
@@ -341,7 +344,7 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   is GPL). The module's license and notices are in `apps/pwa/src/chess/`, and the engine's are in
   `apps/pwa/public/engine/COPYING.txt`. The portal itself has no declared license, so incorporating
   this module is a licensing decision the repository owner should make before distributing it.
-- **Tests:** the chess core's 56 tests, its 128 PWA tests, the API profile/import/explanation
+- **Tests:** the chess core's 56 tests, its 129 PWA tests, the API profile/import/explanation
   integration tests, and the portal's chess browser smoke cover the port; the smoke now includes
   an import, real Stockfish analysis and the Personal mode. Provider fetching is unit-tested for
   Lichess/Chess.com normalization and 429 backoff; explanation tests cover legal-line grounding,
@@ -379,13 +382,15 @@ same Neon/Postgres database; it has no second account system, OTP service or API
 
 ![Take back the player move and Stockfish's reply](/docs/screenshots/chess-play-takeback.png)
 
+![A Personal puzzle rejecting an off-line move and consuming an attempt](/docs/screenshots/chess-personal-strict.png)
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | API (watch mode) + PWA dev server together |
 | `pnpm dev:api` / `pnpm dev:pwa` | Run one side only |
-| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 collage-maker port tests + 128 chess PWA tests + 56 chess-core tests |
+| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 collage-maker port tests + 129 chess PWA tests + 56 chess-core tests |
 | `pnpm typecheck` | Typecheck every package |
 | `pnpm build` | Production PWA build, including the chess second document |
 | `pnpm --filter @portal/pwa test:chess` | Only the ported chess PWA unit tests |

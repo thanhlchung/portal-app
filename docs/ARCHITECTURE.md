@@ -845,7 +845,7 @@ Render pipeline. Verified against the live URLs:
   `/engine/stockfish.wasm.js` all return 200.
 - `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
   `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
-- `/sw.js` is v40 after Play takeback and lists `/chess.html` as a second document.
+- `/sw.js` is v41 after the Personal exact-line fix and lists `/chess.html` as a second document.
 - The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
   `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
   remain healthy.
@@ -950,6 +950,12 @@ Commit `01186f1` added FR-7 and was deployed through the same pipeline. Verified
   route is active, and the background import analyser is paused for Play. The board keeps its
   504px fitted width while awaiting confirmation and 486px with the 18px eval gutter; both 512
   and 360 dp were checked. 128 chess PWA tests now pass.
+- Personal puzzle exact line (v41): personal puzzles are identified by the `personal` field on the
+  Puzzle and skip the shared equally-winning alternate check. A different move goes straight to
+  the reject/retry/miss path (consuming an attempt) instead of waiting on `checkAlternative`; a
+  checkmate still solves. The wrong-move explanation uses the stored personal best line and the
+  imported `evalBeforeCp`. A/B-verified with a KQ-vs-KR fixture: Kb1 solved the normal puzzle but
+  in Personal mode showed "Not quite" with 2 of 3 attempts left. 129 chess PWA tests now pass.
 - Explore either-side fix (v34): chess.js only generates or mutates moves for the side to move, so
   selecting the colour not to move left a piece selected with no targets. `exploreFenForSide`
   switches the FEN's active colour for that move and clears en passant; legal-target generation,

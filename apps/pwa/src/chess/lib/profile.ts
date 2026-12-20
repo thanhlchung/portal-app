@@ -78,6 +78,15 @@ export interface PersonalPuzzle extends Puzzle {
   personal: PersonalPuzzleSource;
 }
 
+/**
+ * Personal puzzles come from the engine's best line at a flagged moment.
+ * Finding that exact line is the exercise; a different equally-winning move is
+ * not accepted as a solve (unlike the normal puzzle pool).
+ */
+export function isPersonalPuzzle(puzzle: Puzzle): puzzle is PersonalPuzzle {
+  return "personal" in puzzle && puzzle.personal !== undefined;
+}
+
 export interface ImportState {
   accounts: LinkedAccount[];
   games: ImportedGame[];

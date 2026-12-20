@@ -6,6 +6,7 @@ import {
   addPuzzleToReview,
   dueReviewCount,
   dueReviewEntries,
+  isPersonalPuzzle,
   parseProfile,
   recordAttempt,
   type Attempt,
@@ -201,6 +202,31 @@ describe("recordAttempt", () => {
       "older",
       puzzle.id,
     ]);
+  });
+});
+
+describe("personal puzzle identity", () => {
+  it("distinguishes personal puzzles from the normal pool", () => {
+    expect(isPersonalPuzzle(puzzle)).toBe(false);
+    const personal = {
+      ...puzzle,
+      personal: {
+        gameId: "lich:g1",
+        platform: "lichess",
+        username: "alice",
+        moveNumber: 24,
+        moveSan: "Qxf6",
+        playedMove: "Qxf6",
+        bestMove: "Qxf6",
+        evalBeforeCp: 300,
+        evalAfterCp: 250,
+        phase: "middlegame",
+        timePressure: false,
+        kind: "blunder",
+        themeEstimate: true,
+      },
+    };
+    expect(isPersonalPuzzle(personal)).toBe(true);
   });
 });
 

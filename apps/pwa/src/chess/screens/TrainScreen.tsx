@@ -47,6 +47,7 @@ import {
   addPuzzleToReview,
   dueReviewCount,
   dueReviewEntries,
+  isPersonalPuzzle,
   recordAttempt,
   type Attempt,
   type AttemptMode,
@@ -894,6 +895,10 @@ export function TrainScreen({ active }: { active: boolean }) {
     ) {
       return false;
     }
+    // Personal puzzles ask for the imported-game engine line. Even a move the
+    // engine would rate as equally winning is outside that exercise, so only
+    // the stored line (or a checkmate) solves it.
+    const personalPuzzle = puzzleRef.current ? isPersonalPuzzle(puzzleRef.current) : false;
 
     if (needsPromotion(session.fen, from, to) && !promotionPiece) {
       if (!isLegalMove(session.fen, { from, to, promotion: "q" })) {
@@ -955,6 +960,52 @@ export function TrainScreen({ active }: { active: boolean }) {
       return true;
     }
 
+    const rejectAlternative = (extra: {
+      bestEvalCp?: number;
+      wrongEvalCp?: number;
+      bestLine?: string[];
+      refutation?: string[];
+      engineError?: string;
+    }): void => {
+      run.attemptsUsed += 1;
+      setAttemptsUsed(run.attemptsUsed);
+      const remaining = Math.max(0, run.attemptsAllowed - run.attemptsUsed);
+      if (remaining > 0) {
+        session.retryRejectedAlternate();
+        setUiPhase("solving");
+        syncSession(session);
+        setFeedback("Not quite — try another move.");
+        setAnnouncement(
+          `Not quite. ${remaining} ${remaining === 1 ? "attempt" : "attempts"} left.`,
+        );
+        return;
+      }
+      session.rejectAlternate();
+      finishPuzzle("wrong", {
+        ...(move ? { wrongMove: move.san } : {}),
+        ...(extra.bestEvalCp !== undefined ? { bestEvalCp: extra.bestEvalCp } : {}),
+        ...(extra.wrongEvalCp !== undefined ? { wrongEvalCp: extra.wrongEvalCp } : {}),
+        wrongFen: beforeFen,
+        ...(extra.bestLine ? { bestLine: extra.bestLine } : {}),
+        ...(extra.refutation ? { refutation: extra.refutation } : {}),
+        ...(extra.engineError ? { engineError: extra.engineError } : {}),
+      });
+    };
+
+    // Personal puzzles come from the engine's best line at an imported-game
+    // mistake. Require that line exactly; no "equally winning" alternate check.
+    if (personalPuzzle) {
+      const currentPuzzle = puzzleRef.current;
+      const personal =
+        currentPuzzle && isPersonalPuzzle(currentPuzzle) ? currentPuzzle.personal : null;
+      const bestLine = session.solution.slice(1);
+      rejectAlternative({
+        ...(personal ? { bestEvalCp: personal.evalBeforeCp } : {}),
+        ...(bestLine.length > 0 ? { bestLine } : {}),
+      });
+      return true;
+    }
+
     setUiPhase("checking");
     setEngineNote(null);
     setAnnouncement("Checking your move with Stockfish.");
@@ -971,25 +1022,9 @@ export function TrainScreen({ active }: { active: boolean }) {
         session.acceptAlternate();
         finishPuzzle("alternate");
       } else {
-        run.attemptsUsed += 1;
-        setAttemptsUsed(run.attemptsUsed);
-        const remaining = Math.max(0, run.attemptsAllowed - run.attemptsUsed);
-        if (remaining > 0) {
-          session.retryRejectedAlternate();
-          setUiPhase("solving");
-          syncSession(session);
-          setFeedback("Not quite — try another move.");
-          setAnnouncement(
-            `Not quite. ${remaining} ${remaining === 1 ? "attempt" : "attempts"} left.`,
-          );
-          return;
-        }
-        session.rejectAlternate();
-        finishPuzzle("wrong", {
-          ...(move ? { wrongMove: move.san } : {}),
+        rejectAlternative({
           ...(check.beforeCp !== undefined ? { bestEvalCp: check.beforeCp } : {}),
           ...(check.afterCp !== undefined ? { wrongEvalCp: check.afterCp } : {}),
-          wrongFen: beforeFen,
           ...(check.bestLine ? { bestLine: check.bestLine } : {}),
           ...(check.refutation ? { refutation: check.refutation } : {}),
           ...(check.error ? { engineError: check.error } : {}),
