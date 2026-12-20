@@ -37,7 +37,7 @@ verified against production.
 FR-7 coach explanations are deployed (commit `01186f1`; the grounded-square-reference fallback fix is `a34f0fa`). The live API reports
 `explanation: { mode: "llm", model: "deepseek-flash" }`; `/api/chess/explain` is present and
 returns 401 without a session; and the production Neon database has the `chess_explanation`,
-`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v42. A direct
+`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v43. A direct
 DeepSeek call succeeded. The owner confirmed the authenticated live path in Chrome: the review
 shows **AI coach · cached** with a grounded explanation. The explanation section now also has
 First / Previous / Next / Last controls that step the same board, for readers who do not parse SAN;
@@ -317,7 +317,12 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   the opening computer move alone), so the player can try again. The optional live evaluation
   rail and readout are off by default. Difficulty, live evaluation and
   confirmation persist in the profile. After each Play search the engine restores Skill Level 20,
-  so review evaluation and alternative-move checks remain full strength. Worker v39.
+  so review evaluation and alternative-move checks remain full strength. The Play screen uses the
+  same padded `train-screen` shell and compact 42 px header as Train, so the fitted Play board has
+  the same size and position as the Train board (verified at 360, 512 and 1000×700 dp). On phones
+  the Confirm/Undo/Take back actions stay in the 44 px board footer with a 200 px dock; on desktop
+  they move into the side panel so the footer matches Train's 20 px and the board fit stays equal.
+  Worker v43.
 - **Wrong-move feedback.** A rejected move plays a distinct descending square-wave “no” tone,
   separate from the solved chirp and the softer hint/time-out miss. The source and destination
   squares flash red with an × on the destination while the move is undone; a rejected capture
@@ -387,6 +392,8 @@ same Neon/Postgres database; it has no second account system, OTP service or API
 ![Play with the optional live evaluation rail](/docs/screenshots/chess-play-eval.png)
 
 ![Take back the player move and Stockfish's reply](/docs/screenshots/chess-play-takeback.png)
+
+![Train and Play boards at 360 dp: same fitted size and position](/docs/screenshots/chess-play-board-match.png)
 
 ![A Personal puzzle rejecting an off-line move and consuming an attempt](/docs/screenshots/chess-personal-strict.png)
 

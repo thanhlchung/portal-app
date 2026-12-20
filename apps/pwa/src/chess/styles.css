@@ -4497,6 +4497,29 @@ body {
   align-items: stretch;
 }
 
+/* Match the compact Train header so the fitted board has the same chrome. */
+.play-toolbar .play-title {
+  height: 42px;
+  min-height: 0;
+  gap: 1px;
+  padding: 5px 10px;
+  border-radius: 11px;
+}
+
+.play-toolbar > .button.compact {
+  height: 42px;
+  min-height: 0;
+}
+
+.play-toolbar .play-title .eyebrow {
+  font-size: 0.55rem;
+  letter-spacing: 0.12em;
+}
+
+.play-toolbar .play-title strong {
+  font-size: 0.82rem;
+}
+
 .play-title {
   display: flex;
   flex: 1;
@@ -4604,6 +4627,17 @@ body {
   min-width: 0;
 }
 
+.play-footer-actions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+}
+
+.play-panel-actions {
+  display: none;
+}
+
 .play-confirm-actions {
   display: flex;
   flex: none;
@@ -4612,9 +4646,35 @@ body {
 }
 
 .play-confirm-actions .button.compact,
-.play-footer > .button.compact {
+.play-footer-actions > .button.compact {
   min-height: 40px;
   padding: 0 12px;
+}
+
+@media (min-width: 980px) {
+  /* On desktop the Play actions move into the side panel, so the footer is the
+     same 20px as Train's and the fitted board is identical. */
+  .play-footer {
+    min-height: 20px;
+  }
+
+  .play-footer-actions {
+    display: none;
+  }
+
+  .play-panel-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .play-panel-actions .button.compact {
+    min-height: 40px;
+    padding: 0 12px;
+  }
 }
 
 .play-panel .review-readout-row {
@@ -4622,8 +4682,10 @@ body {
 }
 
 @media (max-width: 979px) {
+  /* The Play footer carries confirm/undo (44px vs the Train's 20px), so the
+     Play dock is 24px shorter; the board then has identical chrome. */
   .play-panel {
-    height: 224px;
+    height: 200px;
     overflow-y: auto;
   }
 

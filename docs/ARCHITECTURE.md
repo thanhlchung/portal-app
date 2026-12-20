@@ -845,7 +845,7 @@ Render pipeline. Verified against the live URLs:
   `/engine/stockfish.wasm.js` all return 200.
 - `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
   `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
-- `/sw.js` is v42 after the incorrect-move cue and lists `/chess.html` as a second document.
+- `/sw.js` is v43 after the Play board geometry fix and lists `/chess.html` as a second document.
 - The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
   `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
   remain healthy.
@@ -963,6 +963,13 @@ Commit `01186f1` added FR-7 and was deployed through the same pipeline. Verified
   dock feedback turns danger-coloured. Browser-verified with a Personal Qxf6 that captures the
   f6 pawn: the pawn reappeared, h6/f6 flashed red, f6 showed ×, 2 of 3 attempts remained, and the
   cue cleared. 130 chess PWA tests now pass.
+- Play board geometry (v43): Play now renders inside `.train-screen` (the 12px side padding the
+  Train already had) and uses a compact 42px header. On phones the Play footer is 44px versus
+  Train's 20px, so the Play dock is 200px versus 224px; the chrome sums stay equal and the board
+  fit is identical. On desktop the Confirm/Undo/Retry/Take back actions move into the side panel
+  so the footer is 20px like Train. Measured board rectangles: 310×310 at x34/y155 (360×780),
+  462×462 at x34/y332 (512×1109) and 501×501 at x89/y108 (1000×700). At 1000×800 the size matches
+  (594×594) with a 1px y offset from dock content. 130 chess PWA tests still pass.
 - Explore either-side fix (v34): chess.js only generates or mutates moves for the side to move, so
   selecting the colour not to move left a piece selected with no targets. `exploreFenForSide`
   switches the FEN's active colour for that move and clears en passant; legal-target generation,

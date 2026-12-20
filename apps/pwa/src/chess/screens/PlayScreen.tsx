@@ -330,7 +330,27 @@ export function PlayScreen({ active }: { active: boolean }) {
     setEngineError(null);
   }
 
+  const playActions = pending ? (
+    <span className="play-confirm-actions">
+      <button type="button" className="button primary compact" onClick={confirmMove}>
+        Confirm
+      </button>
+      <button type="button" className="button secondary compact" onClick={undoPendingMove}>
+        Undo
+      </button>
+    </span>
+  ) : engineError ? (
+    <button type="button" className="button secondary compact" onClick={retryComputer}>
+      Retry
+    </button>
+  ) : takeBackAvailable ? (
+    <button type="button" className="button secondary compact" onClick={takeBackMove}>
+      Take back
+    </button>
+  ) : null;
+
   return (
+    <section className="train-screen">
     <div className="train-layout play-layout" ref={layoutRef}>
       <h1 className="sr-only">Play against Stockfish</h1>
 
@@ -382,44 +402,26 @@ export function PlayScreen({ active }: { active: boolean }) {
 
       <div className="board-footer play-footer" ref={footerRef}>
         {pending ? (
-          <>
-            <span className="board-footer-turn" role="status" aria-live="polite">
-              <span className={`turn-dot is-${playerColor === "w" ? "white" : "black"}`} />
-              {statusText}
-            </span>
-            <span className="play-confirm-actions">
-              <button type="button" className="button primary compact" onClick={confirmMove}>
-                Confirm
-              </button>
-              <button type="button" className="button secondary compact" onClick={undoPendingMove}>
-                Undo
-              </button>
-            </span>
-          </>
+          <span className="board-footer-turn" role="status" aria-live="polite">
+            <span className={`turn-dot is-${playerColor === "w" ? "white" : "black"}`} />
+            {statusText}
+          </span>
         ) : engineError ? (
-          <>
-            <span className="board-footer-turn" role="status" aria-live="polite">
-              {statusText}
-            </span>
-            <button type="button" className="button secondary compact" onClick={retryComputer}>
-              Retry
-            </button>
-          </>
+          <span className="board-footer-turn" role="status" aria-live="polite">
+            {statusText}
+          </span>
         ) : (
           <span className="board-footer-turn" role="status" aria-live="polite">
             <span className={`turn-dot is-${position.turn() === "w" ? "white" : "black"}`} />
             {statusText}
           </span>
         )}
-        {!pending && !engineError && takeBackAvailable && (
-          <button type="button" className="button secondary compact" onClick={takeBackMove}>
-            Take back
-          </button>
-        )}
+        <span className="play-footer-actions">{playActions}</span>
       </div>
 
       <aside className="panel play-panel" ref={panelRef} aria-label="Play controls">
         <div className="play-panel-body">
+          {playActions && <div className="play-panel-actions">{playActions}</div>}
           {showEval && (
             <div className="review-readout-row">
               <EvalReadout evaluation={evaluation} solverColor={playerColor} />
@@ -510,5 +512,6 @@ export function PlayScreen({ active }: { active: boolean }) {
         </div>
       </aside>
     </div>
+    </section>
   );
 }
