@@ -66,3 +66,22 @@ export function isPromotionMove(piece: { type: string; color: Color }, to: strin
   if (piece.type !== "p") return false;
   return (piece.color === "w" && to[1] === "8") || (piece.color === "b" && to[1] === "1");
 }
+
+/**
+ * A takeback is meaningful only after a complete player → computer pair, so
+ * the computer's reply and the player's own move can be removed together. If
+ * the last move is the player's, the pending-confirm Undo handles it instead.
+ */
+export function canTakeBack(
+  history: readonly { color: Color }[],
+  playerColor: Color,
+): boolean {
+  const last = history.at(-1);
+  const previous = history.at(-2);
+  return (
+    last !== undefined &&
+    previous !== undefined &&
+    last.color !== playerColor &&
+    previous.color === playerColor
+  );
+}

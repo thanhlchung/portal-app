@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_PLAY_DIFFICULTY,
   PLAY_DIFFICULTIES,
+  canTakeBack,
   getPlayDifficulty,
   isPlayDifficulty,
   isPromotionMove,
@@ -49,5 +50,25 @@ describe("Stockfish move parsing", () => {
     expect(isPromotionMove({ type: "p", color: "b" }, "e1")).toBe(true);
     expect(isPromotionMove({ type: "p", color: "w" }, "e7")).toBe(false);
     expect(isPromotionMove({ type: "q", color: "w" }, "e8")).toBe(false);
+  });
+});
+
+describe("takeback eligibility", () => {
+  it("requires a completed player move followed by a computer reply", () => {
+    expect(canTakeBack([{ color: "w" }], "w")).toBe(false);
+    expect(canTakeBack([{ color: "w" }, { color: "b" }], "w")).toBe(true);
+    // The player has moved and the computer has not replied yet.
+    expect(canTakeBack([{ color: "w" }, { color: "b" }, { color: "w" }], "w")).toBe(false);
+    expect(canTakeBack([{ color: "w" }, { color: "b" }, { color: "w" }, { color: "b" }], "b")).toBe(
+      false,
+    );
+  });
+
+  it("works for either side and after a game-ending computer reply", () => {
+    // Player Black: White (computer), Black (player), White (computer reply).
+    expect(canTakeBack([{ color: "w" }, { color: "b" }, { color: "w" }], "b")).toBe(true);
+    // The opening computer move alone has no player move to take back with it.
+    expect(canTakeBack([{ color: "w" }], "b")).toBe(false);
+    expect(canTakeBack([{ color: "w" }, { color: "b" }], "b")).toBe(false);
   });
 });

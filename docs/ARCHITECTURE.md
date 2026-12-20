@@ -845,7 +845,7 @@ Render pipeline. Verified against the live URLs:
   `/engine/stockfish.wasm.js` all return 200.
 - `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
   `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
-- `/sw.js` is v39 after Play Stockfish and lists `/chess.html` as a second document.
+- `/sw.js` is v40 after Play takeback and lists `/chess.html` as a second document.
 - The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
   `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
   remain healthy.
@@ -944,10 +944,12 @@ Commit `01186f1` added FR-7 and was deployed through the same pipeline. Verified
   stop at a confirm step; Undo calls `game.undo()`, and Confirm releases the computer effect. Live
   evaluation is a separate optional profile setting, with the rail reserved beside the board and
   the readout at the top of the panel. Settings now has a Play tab, and difficulty/live-eval/
-  confirm are persisted in the profile. The TrainScreen review eval is disabled while the Play
+  confirm are persisted in the profile. After a completed player→computer pair, Take back undoes
+  both plies; the opening computer move alone has no button, and the confirm-pending Undo still
+  reverts only the unconfirmed player move. The TrainScreen review eval is disabled while the Play
   route is active, and the background import analyser is paused for Play. The board keeps its
   504px fitted width while awaiting confirmation and 486px with the 18px eval gutter; both 512
-  and 360 dp were checked. 126 chess PWA tests now pass.
+  and 360 dp were checked. 128 chess PWA tests now pass.
 - Explore either-side fix (v34): chess.js only generates or mutates moves for the side to move, so
   selecting the colour not to move left a piece selected with no targets. `exploreFenForSide`
   switches the FEN's active colour for that move and clears en passant; legal-target generation,

@@ -8,6 +8,7 @@ import { getBoardTheme } from "../lib/boardThemes";
 import { getEngine } from "../lib/engine";
 import {
   PLAY_DIFFICULTIES,
+  canTakeBack,
   getPlayDifficulty,
   isPlayDifficulty,
   isPromotionMove,
@@ -78,11 +79,14 @@ export function PlayScreen({ active }: { active: boolean }) {
     }
   }, [playerTurn, position, promotion, selected]);
 
-  const lastMove = useMemo(() => {
+  const { lastMove, takeBackAvailable } = useMemo(() => {
     const history = gameRef.current.history({ verbose: true });
     const last = history.at(-1);
-    return last ? { from: last.from, to: last.to } : null;
-  }, [fen]);
+    return {
+      lastMove: last ? { from: last.from, to: last.to } : null,
+      takeBackAvailable: canTakeBack(history, playerColor),
+    };
+  }, [fen, playerColor]);
 
   const resultText = gameOver
     ? position.isCheckmate()
@@ -310,6 +314,18 @@ export function PlayScreen({ active }: { active: boolean }) {
     setPromotion(null);
   }
 
+  function takeBackMove(): void {
+    if (!takeBackAvailable || pending || thinking) return;
+    const game = gameRef.current;
+    game.undo();
+    game.undo();
+    setFen(game.fen());
+    setSelected(null);
+    setPromotion(null);
+    setPending(null);
+    setEngineError(null);
+  }
+
   function retryComputer(): void {
     setEngineError(null);
   }
@@ -394,6 +410,11 @@ export function PlayScreen({ active }: { active: boolean }) {
             <span className={`turn-dot is-${position.turn() === "w" ? "white" : "black"}`} />
             {statusText}
           </span>
+        )}
+        {!pending && !engineError && takeBackAvailable && (
+          <button type="button" className="button secondary compact" onClick={takeBackMove}>
+            Take back
+          </button>
         )}
       </div>
 
