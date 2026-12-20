@@ -522,7 +522,7 @@ Two things about it are worth keeping:
 The chess trainer (`/utilities/chess`) is a second Vite document (`/chess.html`) embedded in an
 iframe, for the same reasons as the collage maker: it owns `html`/`body` and a full-height board
 layout, and keeping those globals out of the portal removes a class of cascading style conflicts.
-Its routes are hashes (`#/train`, `#/progress`, `#/settings`) rather than paths. A path route
+Its routes are hashes (`#/train`, `#/play`, `#/progress`, `#/settings`) rather than paths. A path route
 inside the frame would change the iframe URL to `/progress`; on reload the static site's SPA
 fallback would serve the portal's `index.html` inside its own frame. Hashes keep the document
 stable while preserving back/forward and deep links.
@@ -845,7 +845,7 @@ Render pipeline. Verified against the live URLs:
   `/engine/stockfish.wasm.js` all return 200.
 - `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
   `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
-- `/sw.js` is v38 after the explicit piece slides and lists `/chess.html` as a second document.
+- `/sw.js` is v39 after Play Stockfish and lists `/chess.html` as a second document.
 - The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
   `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
   remain healthy.
@@ -936,6 +936,18 @@ Commit `01186f1` added FR-7 and was deployed through the same pipeline. Verified
   above neighbouring squares. Verified one 190ms slide for all six review steps (bishop f2-g3,
   knight b3-c1), Explore Qb2/Qc1 and bishop g3-e5/e5-g3, with the expected offsets. 121 chess
   PWA tests pass.
+- Play Stockfish (v39): a fourth hash route (`#/play`) and PlayScreen run a full game from the
+  standard position as White or Black against the shared Stockfish worker. Five profile-backed
+  difficulty presets map to a UCI Skill Level and fixed depth. `StockfishEngine.chooseMove` sets
+  the level, searches, and always restores Skill Level 20 in `finally`; `evaluate` also asserts 20
+  before analysis so review eval and alternative checks stay full strength. The player's move can
+  stop at a confirm step; Undo calls `game.undo()`, and Confirm releases the computer effect. Live
+  evaluation is a separate optional profile setting, with the rail reserved beside the board and
+  the readout at the top of the panel. Settings now has a Play tab, and difficulty/live-eval/
+  confirm are persisted in the profile. The TrainScreen review eval is disabled while the Play
+  route is active, and the background import analyser is paused for Play. The board keeps its
+  504px fitted width while awaiting confirmation and 486px with the 18px eval gutter; both 512
+  and 360 dp were checked. 126 chess PWA tests now pass.
 - Explore either-side fix (v34): chess.js only generates or mutates moves for the side to move, so
   selecting the colour not to move left a piece selected with no targets. `exploreFenForSide`
   switches the FEN's active colour for that move and clears en passant; legal-target generation,

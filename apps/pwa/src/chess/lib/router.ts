@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 
-export type Route = "train" | "progress" | "settings";
+export type Route = "train" | "play" | "progress" | "settings";
 
-export const ROUTES: readonly Route[] = ["train", "progress", "settings"];
+export const ROUTES: readonly Route[] = ["train", "play", "progress", "settings"];
 
 /**
  * The chess app is a second document embedded in the portal (like the collage
@@ -12,6 +12,7 @@ export const ROUTES: readonly Route[] = ["train", "progress", "settings"];
  * back button and deep links real meaning inside the frame.
  */
 export function routeFromLocation(hash: string = window.location.hash): Route {
+  if (hash === "#/play" || hash.startsWith("#/play/")) return "play";
   if (hash === "#/progress" || hash.startsWith("#/progress/")) return "progress";
   if (hash === "#/settings" || hash.startsWith("#/settings/")) return "settings";
   return "train";

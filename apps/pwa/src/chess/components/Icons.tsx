@@ -32,6 +32,16 @@ export function IconTarget(props: IconProps) {
   );
 }
 
+export function IconPlay(props: IconProps) {
+  return (
+    <Svg {...props}>
+      <rect x="3" y="4" width="18" height="14" rx="2" />
+      <path d="M8 21h8" />
+      <path d="m10 8.5 4.5 2.5-4.5 2.5z" fill="currentColor" stroke="none" />
+    </Svg>
+  );
+}
+
 export function IconChart(props: IconProps) {
   return (
     <Svg {...props}>

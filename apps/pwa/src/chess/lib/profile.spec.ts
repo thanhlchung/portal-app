@@ -234,6 +234,9 @@ describe("profile persistence", () => {
       showEvalBar: true,
       trainingMode: "mixed",
       weakThemeShare: 0.4,
+      playDifficulty: "club",
+      playShowEval: false,
+      playConfirmMove: true,
     });
   });
 
@@ -251,13 +254,32 @@ describe("profile persistence", () => {
     expect(parseProfile(JSON.stringify(legacy))?.settings.attemptsPerPuzzle).toBe(3);
     expect(parseProfile(JSON.stringify(legacy))?.settings.showLegalMoves).toBe(true);
     expect(parseProfile(JSON.stringify(legacy))?.settings.showEvalBar).toBe(true);
+    expect(parseProfile(JSON.stringify(legacy))?.settings.playDifficulty).toBe("club");
+    expect(parseProfile(JSON.stringify(legacy))?.settings.playShowEval).toBe(false);
+    expect(parseProfile(JSON.stringify(legacy))?.settings.playConfirmMove).toBe(true);
 
     const custom = {
       ...legacy,
-      settings: { ...legacy.settings, attemptsPerPuzzle: 7, showLegalMoves: false },
+      settings: {
+        ...legacy.settings,
+        attemptsPerPuzzle: 7,
+        showLegalMoves: false,
+        playDifficulty: "expert",
+        playShowEval: true,
+        playConfirmMove: false,
+      },
     };
-    expect(parseProfile(JSON.stringify(custom))?.settings.attemptsPerPuzzle).toBe(7);
-    expect(parseProfile(JSON.stringify(custom))?.settings.showLegalMoves).toBe(false);
+    const parsed = parseProfile(JSON.stringify(custom));
+    expect(parsed?.settings.attemptsPerPuzzle).toBe(7);
+    expect(parsed?.settings.showLegalMoves).toBe(false);
+    expect(parsed?.settings.playDifficulty).toBe("expert");
+    expect(parsed?.settings.playShowEval).toBe(true);
+    expect(parsed?.settings.playConfirmMove).toBe(false);
+
+    expect(
+      parseProfile(JSON.stringify({ ...custom, settings: { ...custom.settings, playDifficulty: "nonsense" } }))
+        ?.settings.playDifficulty,
+    ).toBe("club");
   });
 
   it("parses imported-game state and drops corrupt rows", () => {

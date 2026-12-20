@@ -1,15 +1,17 @@
 import { useEffect, type MouseEvent } from "react";
 import { authClient } from "../lib/auth-client";
 import { AnalysisRunner } from "./components/AnalysisRunner";
-import { BrandTile, IconChart, IconSliders, IconTarget } from "./components/Icons";
+import { BrandTile, IconChart, IconPlay, IconSliders, IconTarget } from "./components/Icons";
 import { PortalBridge } from "./components/PortalBridge";
 import { pathForRoute, useRouter, type Route } from "./lib/router";
+import { PlayScreen } from "./screens/PlayScreen";
 import { ProgressScreen } from "./screens/ProgressScreen";
 import { SettingsScreen } from "./screens/SettingsScreen";
 import { TrainScreen } from "./screens/TrainScreen";
 
 const NAV_ITEMS: Array<{ route: Route; label: string; icon: typeof IconTarget }> = [
   { route: "train", label: "Train", icon: IconTarget },
+  { route: "play", label: "Play", icon: IconPlay },
   { route: "progress", label: "Progress", icon: IconChart },
   { route: "settings", label: "Settings", icon: IconSliders },
 ];
@@ -69,10 +71,13 @@ function ChessApp() {
     document.title =
       route === "train"
         ? "Chess Tactics · Portal"
-        : `${route === "progress" ? "Progress" : "Settings"} · Chess Tactics · Portal`;
+        : `${
+            route === "play" ? "Play" : route === "progress" ? "Progress" : "Settings"
+          } · Chess Tactics · Portal`;
   }, [route]);
 
   const onTrain = route === "train";
+  const onPlay = route === "play";
 
   return (
     <div className="app">
@@ -116,6 +121,9 @@ function ChessApp() {
         <div className="screen-wrap" hidden={!onTrain}>
           <TrainScreen active={onTrain} />
         </div>
+        <div className="screen-wrap" hidden={!onPlay}>
+          <PlayScreen active={onPlay} />
+        </div>
         <div className="screen-wrap" hidden={route !== "progress"}>
           <ProgressScreen onGoToTrain={() => navigate("train")} />
         </div>
@@ -125,7 +133,7 @@ function ChessApp() {
       </main>
 
       <PortalBridge />
-      <AnalysisRunner paused={route === "train"} />
+      <AnalysisRunner paused={route === "train" || route === "play"} />
     </div>
   );
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { ImportGamesPanel } from "../components/ImportGamesPanel";
 import { authClient } from "../../lib/auth-client";
 import { BOARD_THEMES } from "../lib/boardThemes";
+import { PLAY_DIFFICULTIES, isPlayDifficulty } from "../lib/play";
 import {
   ALLOWED_REPEAT_DAYS,
   ALLOWED_TIME_LIMITS,
@@ -31,10 +32,11 @@ import { clearSyncMeta } from "../lib/portalReconcile";
 import { requestSyncNow, useSyncState } from "../lib/portalSync";
 import { unlockAudio } from "../lib/sound";
 
-type SettingsTab = "practice" | "board" | "games" | "data";
+type SettingsTab = "practice" | "play" | "board" | "games" | "data";
 
 const SETTINGS_TABS: readonly TabItem<SettingsTab>[] = [
   { id: "practice", label: "Practice" },
+  { id: "play", label: "Play" },
   { id: "board", label: "Board" },
   { id: "games", label: "Games" },
   { id: "data", label: "Data" },
@@ -154,7 +156,7 @@ export function SettingsScreen() {
     <section className="settings-screen">
       <header className="screen-head">
         <h1>Settings</h1>
-        <p className="screen-sub">Pace, board, games and data.</p>
+        <p className="screen-sub">Pace, play, board, games and data.</p>
       </header>
 
       <Tabs
@@ -280,6 +282,78 @@ export function SettingsScreen() {
               </button>
             </div>
             <p className="settings-note">Changes apply from your next puzzle.</p>
+          </section>
+        )}
+
+        {tab === "play" && (
+          <section className="card settings-card">
+            <p className="settings-copy">
+              Play a full game against Stockfish. These options also live beside the Play board.
+            </p>
+            <label className="setting-row" htmlFor="settings-play-difficulty">
+              <span>
+                <strong>Stockfish difficulty</strong>
+                <span>Lower levels search shallower and make more mistakes.</span>
+              </span>
+              <select
+                id="settings-play-difficulty"
+                value={profile.settings.playDifficulty}
+                onChange={(event) => {
+                  if (isPlayDifficulty(event.target.value)) {
+                    update("playDifficulty", event.target.value);
+                  }
+                }}
+              >
+                {PLAY_DIFFICULTIES.map((level) => (
+                  <option key={level.id} value={level.id}>
+                    {level.label} · {level.rating}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="setting-row">
+              <span>
+                <strong>Show live evaluation</strong>
+                <span id="settings-play-eval-help">
+                  Display Stockfish's evaluation rail while playing. Off by default so the game
+                  stays unhinted.
+                </span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={profile.settings.playShowEval}
+                aria-label="Show live evaluation while playing"
+                aria-describedby="settings-play-eval-help"
+                className={`switch ${profile.settings.playShowEval ? "is-on" : ""}`}
+                onClick={() => update("playShowEval", !profile.settings.playShowEval)}
+              >
+                <span className="switch-track">
+                  <span className="switch-thumb" />
+                </span>
+              </button>
+            </div>
+            <div className="setting-row">
+              <span>
+                <strong>Confirm my move</strong>
+                <span id="settings-play-confirm-help">
+                  After you move, Stockfish waits for Confirm; Undo takes the move back.
+                </span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={profile.settings.playConfirmMove}
+                aria-label="Confirm my move before Stockfish replies"
+                aria-describedby="settings-play-confirm-help"
+                className={`switch ${profile.settings.playConfirmMove ? "is-on" : ""}`}
+                onClick={() => update("playConfirmMove", !profile.settings.playConfirmMove)}
+              >
+                <span className="switch-track">
+                  <span className="switch-thumb" />
+                </span>
+              </button>
+            </div>
           </section>
         )}
 

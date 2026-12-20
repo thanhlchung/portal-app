@@ -258,7 +258,7 @@ export function TrainScreen({ active }: { active: boolean }) {
   const orientation = solverColor === "w" ? "white" : "black";
   const boardTheme = getBoardTheme(profile.settings.boardTheme);
   const evalRailReserved = profile.settings.showEvalBar;
-  const evalBarVisible = uiPhase === "review" && evalRailReserved;
+  const evalBarVisible = active && uiPhase === "review" && evalRailReserved;
   const evaluation = useEngineEval({ fen: boardFen, enabled: evalBarVisible });
   const canInteract = uiPhase === "solving" && sessionPhase === "player" && !promotion;
   const activePlacement = profile.placement.status === "active";

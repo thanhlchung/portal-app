@@ -21,6 +21,7 @@ export class StockfishEngine {
   private ready: Promise<void> | null = null;
   private queue: Promise<void> = Promise.resolve();
   private listeners = new Set<(line: string) => void>();
+  private skill = 20;
 
   private emit(line: string): void {
     for (const listener of [...this.listeners]) listener(line);
@@ -85,6 +86,7 @@ export class StockfishEngine {
     worker.onerror = () => {
       this.emit(ENGINE_ERROR);
       this.ready = null;
+      this.skill = 20;
       worker.terminate();
       if (this.worker === worker) this.worker = null;
     };
@@ -99,6 +101,22 @@ export class StockfishEngine {
     const readyOk = this.waitFor((line) => line.includes("readyok"), 10_000);
     worker.postMessage("isready");
     await readyOk;
+    this.skill = 20;
+  }
+
+  /**
+   * Apply a Stockfish Skill Level and wait for the worker to acknowledge it.
+   * The option is stateful, so every search path must restore full strength
+   * before another caller's evaluation runs.
+   */
+  private async setSkill(skill: number): Promise<void> {
+    const next = Math.max(0, Math.min(20, Math.round(skill)));
+    if (this.skill === next) return;
+    const ready = this.waitFor((line) => line.includes("readyok"), 5_000);
+    this.send(`setoption name Skill Level value ${next}`);
+    this.send("isready");
+    await ready;
+    this.skill = next;
   }
 
   private async ensureReady(): Promise<void> {
@@ -127,7 +145,37 @@ export class StockfishEngine {
   }
 
   evaluate(fen: string, depth = 12): Promise<RawEngineScore> {
-    return this.enqueue(() => this.evaluateNow(fen, depth));
+    return this.enqueue(async () => {
+      await this.ensureReady();
+      // A previous Play mode move may have lowered the Skill Level; analysis
+      // checks and the review eval bar always need full-strength Stockfish.
+      await this.setSkill(20);
+      return this.evaluateNow(fen, depth);
+    });
+  }
+
+  /**
+   * Choose the engine's move for Play mode at a particular Skill Level.
+   *
+   * The search reuses the same depth-based evaluator, then always restores
+   * Skill Level 20 so the next analysis/check is unaffected. Returns a UCI move
+   * (including a promotion suffix when needed) or null if the engine has none.
+   */
+  chooseMove(fen: string, skill: number, depth = 4): Promise<string | null> {
+    return this.enqueue(async () => {
+      await this.ensureReady();
+      await this.setSkill(skill);
+      try {
+        const result = await this.evaluateNow(fen, depth);
+        return result.bestMove ?? null;
+      } finally {
+        try {
+          await this.setSkill(20);
+        } catch {
+          // The worker failed during the search; the next ensureReady restarts it.
+        }
+      }
+    });
   }
 
   private async evaluateNow(fen: string, depth: number): Promise<RawEngineScore> {

@@ -16,6 +16,11 @@ import {
   type ThemeId,
   type TrainingMode,
 } from "@chess/core";
+import {
+  DEFAULT_PLAY_DIFFICULTY,
+  isPlayDifficulty,
+  type PlayDifficultyId,
+} from "./play";
 
 export type PlacementStatus = "pending" | "active" | "done" | "skipped";
 export type AttemptMode = TrainingMode | "placement" | "review" | "daily";
@@ -95,6 +100,12 @@ export interface Settings {
   trainingMode: TrainingMode;
   /** Share of normal mixed practice reserved for the weakest themes. */
   weakThemeShare: number;
+  /** Stockfish strength preset for Play mode. */
+  playDifficulty: PlayDifficultyId;
+  /** Show the live evaluation rail while playing (off by default to avoid spoilers). */
+  playShowEval: boolean;
+  /** Ask for confirmation after the player's move before Stockfish replies. */
+  playConfirmMove: boolean;
 }
 
 export interface Placement {
@@ -172,6 +183,9 @@ export const DEFAULT_SETTINGS: Settings = {
   showEvalBar: true,
   trainingMode: "mixed",
   weakThemeShare: 0.4,
+  playDifficulty: DEFAULT_PLAY_DIFFICULTY,
+  playShowEval: false,
+  playConfirmMove: true,
 };
 
 export const ALLOWED_WEAK_THEME_SHARES = [0, 0.2, 0.4, 0.6, 0.8] as const;
@@ -597,6 +611,17 @@ export function parseProfile(raw: string): Profile | null {
     )
       ? (value.settings.weakThemeShare as number)
       : DEFAULT_SETTINGS.weakThemeShare,
+    playDifficulty: isPlayDifficulty(value.settings.playDifficulty)
+      ? value.settings.playDifficulty
+      : DEFAULT_SETTINGS.playDifficulty,
+    playShowEval:
+      typeof value.settings.playShowEval === "boolean"
+        ? value.settings.playShowEval
+        : DEFAULT_SETTINGS.playShowEval,
+    playConfirmMove:
+      typeof value.settings.playConfirmMove === "boolean"
+        ? value.settings.playConfirmMove
+        : DEFAULT_SETTINGS.playConfirmMove,
   };
   if (!["pending", "active", "done", "skipped"].includes(value.placement.status as string)) {
     return null;

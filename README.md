@@ -37,7 +37,7 @@ verified against production.
 FR-7 coach explanations are deployed (commit `01186f1`; the grounded-square-reference fallback fix is `a34f0fa`). The live API reports
 `explanation: { mode: "llm", model: "deepseek-flash" }`; `/api/chess/explain` is present and
 returns 401 without a session; and the production Neon database has the `chess_explanation`,
-`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v38. A direct
+`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v39. A direct
 DeepSeek call succeeded. The owner confirmed the authenticated live path in Chrome: the review
 shows **AI coach · cached** with a grounded explanation. The explanation section now also has
 First / Previous / Next / Last controls that step the same board, for readers who do not parse SAN;
@@ -306,6 +306,13 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   the review panel (`Stockfish · you +1.2 d10`), so footer wrapping cannot resize the board.
   Engines are shared, depth 10, debounced at 200 ms, stale-result-safe and cached by position. A
   Board-tab Settings switch ("Show evaluation in review") turns it off.
+- **Play Stockfish.** A dedicated Play tab starts a full game from the standard position as White
+  or Black against the shared Stockfish worker. Five strength presets (Beginner ~800 through
+  Expert 2000+) map to a UCI Skill Level and fixed depth. By default the player's move lands and
+  Stockfish waits for **Confirm**; **Undo** takes the move back before the computer replies. The
+  optional live evaluation rail and readout are off by default. Difficulty, live evaluation and
+  confirmation persist in the profile. After each Play search the engine restores Skill Level 20,
+  so review evaluation and alternative-move checks remain full strength. Worker v39.
 - **Board motion.** The 190 ms piece slide is driven explicitly from the app's last move rather
   than the library's FEN-difference inference, so up/left moves and bishop/knight slides behave
   exactly like right/down ones. Review steps, Explore, SAN entry and automatic replies animate;
@@ -326,13 +333,13 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   assets in every portal install that never opens chess.
 - **Second document.** `/utilities/chess` is an iframe around `/chess.html`, a third Vite entry
   alongside `index.html` and `collage.html`. Its full-height board layout owns `html`/`body`; its
-  hash routes (`#/train`, `#/progress`, `#/settings`) keep deep links in the frame from resolving
+  hash routes (`#/train`, `#/play`, `#/progress`, `#/settings`) keep deep links in the frame from resolving
   to the portal's `index.html`. See `apps/pwa/src/screens/ChessScreen.tsx`.
 - **License.** The chess trainer and its bundled Stockfish engine are **GPL-3.0-only** (Stockfish
   is GPL). The module's license and notices are in `apps/pwa/src/chess/`, and the engine's are in
   `apps/pwa/public/engine/COPYING.txt`. The portal itself has no declared license, so incorporating
   this module is a licensing decision the repository owner should make before distributing it.
-- **Tests:** the chess core's 56 tests, its 121 PWA tests, the API profile/import/explanation
+- **Tests:** the chess core's 56 tests, its 126 PWA tests, the API profile/import/explanation
   integration tests, and the portal's chess browser smoke cover the port; the smoke now includes
   an import, real Stockfish analysis and the Personal mode. Provider fetching is unit-tested for
   Lichess/Chess.com normalization and 429 backoff; explanation tests cover legal-line grounding,
@@ -364,13 +371,17 @@ same Neon/Postgres database; it has no second account system, OTP service or API
 
 ![Explore moving White's queen while Black is the reviewed side to move](/docs/screenshots/chess-explore-either-side.png)
 
+![Play against Stockfish with move confirmation before the computer replies](/docs/screenshots/chess-play-confirm.png)
+
+![Play with the optional live evaluation rail](/docs/screenshots/chess-play-eval.png)
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | API (watch mode) + PWA dev server together |
 | `pnpm dev:api` / `pnpm dev:pwa` | Run one side only |
-| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 collage-maker port tests + 121 chess PWA tests + 56 chess-core tests |
+| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 collage-maker port tests + 126 chess PWA tests + 56 chess-core tests |
 | `pnpm typecheck` | Typecheck every package |
 | `pnpm build` | Production PWA build, including the chess second document |
 | `pnpm --filter @portal/pwa test:chess` | Only the ported chess PWA unit tests |
