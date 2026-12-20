@@ -929,6 +929,13 @@ button:disabled {
 
 .square-layer {
   position: relative;
+  /* Piece slides run ~190ms; the last-move tint, selection, hint and focus
+     rings settle over a similar duration instead of snapping. The global
+     prefers-reduced-motion rule collapses these transitions. */
+  transition:
+    background-color 180ms var(--ease),
+    box-shadow 180ms var(--ease),
+    outline-color 160ms var(--ease);
 }
 
 .keyboard-cursor {

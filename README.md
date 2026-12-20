@@ -37,7 +37,7 @@ verified against production.
 FR-7 coach explanations are deployed (commit `01186f1`; the grounded-square-reference fallback fix is `a34f0fa`). The live API reports
 `explanation: { mode: "llm", model: "deepseek-flash" }`; `/api/chess/explain` is present and
 returns 401 without a session; and the production Neon database has the `chess_explanation`,
-`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v35. A direct
+`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v36. A direct
 DeepSeek call succeeded. The owner confirmed the authenticated live path in Chrome: the review
 shows **AI coach · cached** with a grounded explanation. The explanation section now also has
 First / Previous / Next / Last controls that step the same board, for readers who do not parse SAN;
@@ -306,6 +306,11 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   the review panel (`Stockfish · you +1.2 d10`), so footer wrapping cannot resize the board.
   Engines are shared, depth 10, debounced at 200 ms, stale-result-safe and cached by position. A
   Board-tab Settings switch ("Show evaluation in review") turns it off.
+- **Board motion.** The piece slide is 190 ms; last-move source/destination tints, selection,
+  hints and focus rings transition over 160–180 ms instead of snapping. The global
+  `prefers-reduced-motion` rule collapses them. Legal-move dots and the check ring are
+  `background-image` markers and still snap; animating those would need pseudo-elements or
+  keyframes.
 - **One portal account.** `/api/chess/profile` stores one JSONB document per user. The sync
   bridge uploads changes, reconciles a new device against the server copy, and asks which copy to
   keep when both have genuinely different progress. Signing out of the portal clears the chess
@@ -332,7 +337,8 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   at the device's 512 dp width, keyboard board navigation was exercised through a real move, and
   a later-miss Qc1 explanation was verified with the real pre-miss FEN and engine PVs. The review
   eval rail was browser-checked at 512 and 360 dp, including the settings-off path, and the board
-  stayed 462 px through solving and review after the gutter was reserved.
+  stayed 462 px through solving and review after the gutter was reserved. The square transition
+  was verified in computed styles and reduced motion was confirmed at 0.01 ms.
   The original full chess
   browser suite was not moved wholesale; the source and its feature-level checks remain in
   `~/chess`.
