@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { getTheme, type ReviewStep, type ThemeId } from "@chess/core";
 import { deriveWrongFen } from "../lib/wrongPosition";
+import type { EngineEvalState } from "../lib/useEngineEval";
 import {
   IconCheck,
   IconChevronLeft,
@@ -12,6 +13,7 @@ import {
 } from "./Icons";
 import { Tabs, type TabItem } from "./Tabs";
 import { ExplanationPanel } from "./ExplanationPanel";
+import { EvalReadout } from "./EvalBar";
 import {
   PLACEMENT_TOTAL,
   type Attempt,
@@ -171,6 +173,7 @@ interface ReviewDockProps {
   reviewIndex: number;
   exploring: boolean;
   engineNote: string | null;
+  evaluation: EngineEvalState;
   onStep: (index: number) => void;
   onToggleExplore: () => void;
   onNext: () => void;
@@ -192,6 +195,7 @@ export function ReviewDock({
   reviewIndex,
   exploring,
   engineNote,
+  evaluation,
   onStep,
   onToggleExplore,
   onNext,
@@ -285,6 +289,12 @@ export function ReviewDock({
           </button>
         </div>
       </div>
+
+      {profile.settings.showEvalBar && solverColor && (
+        <div className="review-readout-row">
+          <EvalReadout evaluation={evaluation} solverColor={solverColor} />
+        </div>
+      )}
 
       {exploring ? (
         <p className="explore-note">

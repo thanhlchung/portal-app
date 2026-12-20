@@ -4342,6 +4342,15 @@ body {
   box-sizing: border-box;
 }
 
+.eval-rail-placeholder {
+  flex: none;
+  width: 12px;
+  margin: 5px 0;
+  border: 1px solid color-mix(in srgb, var(--text) 20%, transparent);
+  border-radius: 999px;
+  opacity: 0.55;
+}
+
 .eval-bar {
   display: flex;
   flex-direction: column;
@@ -4399,13 +4408,18 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.board-footer.has-eval {
-  flex-wrap: wrap;
-  row-gap: 3px;
+.review-readout-row {
+  display: flex;
+  justify-content: flex-start;
+  margin: 0 0 2px;
 }
 
 @media (max-width: 979px) {
   .eval-rail {
     padding: 4px 0;
+  }
+
+  .eval-rail-placeholder {
+    margin: 4px 0;
   }
 }

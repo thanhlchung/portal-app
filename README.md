@@ -37,7 +37,7 @@ verified against production.
 FR-7 coach explanations are deployed (commit `01186f1`; the grounded-square-reference fallback fix is `a34f0fa`). The live API reports
 `explanation: { mode: "llm", model: "deepseek-flash" }`; `/api/chess/explain` is present and
 returns 401 without a session; and the production Neon database has the `chess_explanation`,
-`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v34. A direct
+`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v35. A direct
 DeepSeek call succeeded. The owner confirmed the authenticated live path in Chrome: the review
 shows **AI coach · cached** with a grounded explanation. The explanation section now also has
 First / Previous / Next / Last controls that step the same board, for readers who do not parse SAN;
@@ -298,12 +298,14 @@ same Neon/Postgres database; it has no second account system, OTP service or API
 - **Explore moves either side.** Selecting a piece of the colour not to move switches the side
   to move for that move (clearing en passant), so a White piece can be tried even when the reviewed
   position has Black to move; Explore promotions use the same adjustment.
-- **Review evaluation rail.** A vertical Stockfish rail appears beside the board only in review
-  (including Explore), never while solving, placement is active or in a lesson. The player's
-  colour is at the bottom, the bar uses a logistic scale, and the footer labels the score from the
-  player's perspective (`Stockfish · you +1.2 d10`). Engines are shared, depth 10, debounced at
-  200 ms, stale-result-safe and cached by position. A Board-tab Settings switch
-  ("Show evaluation in review") turns it off.
+- **Review evaluation rail.** While the setting is on, the 12px rail gutter is reserved for the
+  whole session, so the board keeps the same width and position through solving, review and
+  Explore; solving shows a subtle empty track. The Stockfish rail renders only in review
+  (including Explore), never while solving, placement is active or in a lesson, with the player's
+  colour at the bottom and a logistic scale. The score readout moved from the board footer into
+  the review panel (`Stockfish · you +1.2 d10`), so footer wrapping cannot resize the board.
+  Engines are shared, depth 10, debounced at 200 ms, stale-result-safe and cached by position. A
+  Board-tab Settings switch ("Show evaluation in review") turns it off.
 - **One portal account.** `/api/chess/profile` stores one JSONB document per user. The sync
   bridge uploads changes, reconciles a new device against the server copy, and asks which copy to
   keep when both have genuinely different progress. Signing out of the portal clears the chess
@@ -329,7 +331,8 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   explanation UI and its new step-through controls were browser-checked through the template path
   at the device's 512 dp width, keyboard board navigation was exercised through a real move, and
   a later-miss Qc1 explanation was verified with the real pre-miss FEN and engine PVs. The review
-  eval rail was browser-checked at 512 and 360 dp, including the settings-off path.
+  eval rail was browser-checked at 512 and 360 dp, including the settings-off path, and the board
+  stayed 462 px through solving and review after the gutter was reserved.
   The original full chess
   browser suite was not moved wholesale; the source and its feature-level checks remain in
   `~/chess`.
@@ -344,7 +347,7 @@ same Neon/Postgres database; it has no second account system, OTP service or API
 
 ![Enlarged red check ring around the checked king](/docs/screenshots/chess-check-ring.png)
 
-![Review evaluation rail and Stockfish readout beside the board](/docs/screenshots/chess-eval-bar.png)
+![Review evaluation rail with the score readout in the review panel](/docs/screenshots/chess-eval-bar.png)
 
 ![Explore moving White's queen while Black is the reviewed side to move](/docs/screenshots/chess-explore-either-side.png)
 

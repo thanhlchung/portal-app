@@ -845,7 +845,7 @@ Render pipeline. Verified against the live URLs:
   `/engine/stockfish.wasm.js` all return 200.
 - `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
   `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
-- `/sw.js` is v34 after the Explore either-side fix and lists `/chess.html` as a second document.
+- `/sw.js` is v35 after the stable eval gutter and lists `/chess.html` as a second document.
 - The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
   `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
   remain healthy.
@@ -911,7 +911,13 @@ Commit `01186f1` added FR-7 and was deployed through the same pipeline. Verified
   the rail is `aria-hidden` so the readout is the accessible value. A Board-tab Settings switch
   ("Show evaluation in review") defaults on. Browser-checked at 512/360 dp: the rail matched the
   462px board, the player side filled 99.7% for +10.1, no horizontal overflow, solving showed no
-  rail and the setting-off path showed none. 118 chess PWA tests now pass.
+  rail and the setting-off path showed none.
+- Eval-gutter stability (v35): the original implementation subtracted the rail from board width
+  only when review opened, so the board visibly shrank and shifted. The 18px gutter is now reserved
+  for every phase while the setting is on, with a subtle placeholder track during solving; the
+  readout left the board footer for the review panel. At 512 dp the board measured 462px both
+  before and after the solve, the bar stayed aligned, the 360px layout had no horizontal overflow,
+  and disabling the setting removed slot, bar and readout. 121 chess PWA tests now pass.
 - Explore either-side fix (v34): chess.js only generates or mutates moves for the side to move, so
   selecting the colour not to move left a piece selected with no targets. `exploreFenForSide`
   switches the FEN's active colour for that move and clears en passant; legal-target generation,

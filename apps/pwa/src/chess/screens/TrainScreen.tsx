@@ -27,7 +27,7 @@ import {
   legalTargets as computeLegalTargets,
 } from "@chess/core";
 import { ChessBoard } from "../components/ChessBoard";
-import { EvalBar, EvalReadout } from "../components/EvalBar";
+import { EvalBar } from "../components/EvalBar";
 import { DailySummaryDialog } from "../components/DailySummaryDialog";
 import {
   IconBook,
@@ -257,7 +257,8 @@ export function TrainScreen({ active }: { active: boolean }) {
   const boardTargets = exploring ? exploreTargets : moveTargets;
   const orientation = solverColor === "w" ? "white" : "black";
   const boardTheme = getBoardTheme(profile.settings.boardTheme);
-  const evalBarVisible = uiPhase === "review" && profile.settings.showEvalBar;
+  const evalRailReserved = profile.settings.showEvalBar;
+  const evalBarVisible = uiPhase === "review" && evalRailReserved;
   const evaluation = useEngineEval({ fen: boardFen, enabled: evalBarVisible });
   const canInteract = uiPhase === "solving" && sessionPhase === "player" && !promotion;
   const activePlacement = profile.placement.status === "active";
@@ -1321,7 +1322,7 @@ export function TrainScreen({ active }: { active: boolean }) {
         (stacked ? panel.offsetHeight : 0);
       // The eval rail sits beside the square in review. Reserve its width so
       // the board plus rail still fits the measured row.
-      const rail = evalBarVisible ? 18 : 0;
+      const rail = evalRailReserved ? 18 : 0;
       const next = Math.max(
         160,
         Math.min(620, Math.floor(Math.min(width - rail, height - reserved))),
@@ -1340,7 +1341,7 @@ export function TrainScreen({ active }: { active: boolean }) {
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [active, gameVisible, evalBarVisible]);
+  }, [active, gameVisible, evalRailReserved]);
 
   const modeStats = useMemo(() => themeStats(profile), [profile]);
   const dailyWeakThemes = useMemo(() => weakThemes(profile), [profile]);
@@ -1525,8 +1526,13 @@ export function TrainScreen({ active }: { active: boolean }) {
           </div>
 
           <div className="board-row" ref={boardRowRef}>
-            <div className={`board-eval-layout ${evalBarVisible ? "has-eval" : ""}`}>
-              {evalBarVisible && <EvalBar evaluation={evaluation} solverColor={solverColor} />}
+            <div className={`board-eval-layout ${evalRailReserved ? "has-eval" : ""}`}>
+              {evalRailReserved &&
+                (evalBarVisible ? (
+                  <EvalBar evaluation={evaluation} solverColor={solverColor} />
+                ) : (
+                  <div className="eval-rail-placeholder" aria-hidden="true" />
+                ))}
               <div
                 className="board-shell"
                 style={boardSize ? { width: `${boardSize}px` } : undefined}
@@ -1556,7 +1562,7 @@ export function TrainScreen({ active }: { active: boolean }) {
             </div>
           </div>
 
-          <div className={`board-footer ${evalBarVisible ? "has-eval" : ""}`} ref={footerRef}>
+          <div className="board-footer" ref={footerRef}>
             <h2 className="board-status">
               <span
                 className={`turn-dot ${solverColor === "w" ? "is-white" : "is-black"}`}
@@ -1569,7 +1575,6 @@ export function TrainScreen({ active }: { active: boolean }) {
               <span className="board-meta-sep">·</span>
               You play {playerLabel}
             </span>
-            {evalBarVisible && <EvalReadout evaluation={evaluation} solverColor={solverColor} />}
             {uiPhase === "solving" && timeLeft !== null && (
               <span className={`clock ${timeLeft <= 15 ? "is-low" : ""}`}>
                 <IconClock />
@@ -1587,6 +1592,7 @@ export function TrainScreen({ active }: { active: boolean }) {
                 reviewIndex={reviewIndex}
                 exploring={exploring}
                 engineNote={engineNote}
+                evaluation={evaluation}
                 onStep={goToReviewStep}
                 onToggleExplore={toggleExplore}
                 onNext={handleReviewNext}
