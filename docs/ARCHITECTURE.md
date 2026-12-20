@@ -845,7 +845,7 @@ Render pipeline. Verified against the live URLs:
   `/engine/stockfish.wasm.js` all return 200.
 - `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
   `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
-- `/sw.js` is v33 after the review eval rail and lists `/chess.html` as a second document.
+- `/sw.js` is v34 after the Explore either-side fix and lists `/chess.html` as a second document.
 - The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
   `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
   remain healthy.
@@ -912,6 +912,13 @@ Commit `01186f1` added FR-7 and was deployed through the same pipeline. Verified
   ("Show evaluation in review") defaults on. Browser-checked at 512/360 dp: the rail matched the
   462px board, the player side filled 99.7% for +10.1, no horizontal overflow, solving showed no
   rail and the setting-off path showed none. 118 chess PWA tests now pass.
+- Explore either-side fix (v34): chess.js only generates or mutates moves for the side to move, so
+  selecting the colour not to move left a piece selected with no targets. `exploreFenForSide`
+  switches the FEN's active colour for that move and clears en passant; legal-target generation,
+  click/drop moves, promotion requests and the promotion picker all use that position. At the final
+  `r6k/pp2R2p/5p2/3p4/8/3P2b1/P1P3PP/2Q4K b - - 0 27` position, selecting White's queen c1 showed
+  targets and Qb2 moved. The reviewed position/eval bar itself remains the stored FEN; each Explore
+  move normalises the side again. 121 chess PWA tests now pass.
 - Follow-up: the check marker used the same 34% disc as before and was mostly hidden by the king.
   It now uses the capturable-target ring geometry (`transparent 0–54%, white 56–64%, red 66–78%`),
   so the checked king is as obvious as a piece that can be taken. Worker v31.

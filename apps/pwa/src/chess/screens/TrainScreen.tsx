@@ -56,6 +56,7 @@ import { getBoardTheme } from "../lib/boardThemes";
 import { checkAlternative } from "../lib/alternatives";
 import { getEngine } from "../lib/engine";
 import { useEngineEval } from "../lib/useEngineEval";
+import { exploreFenForSide } from "../lib/explore";
 import {
   formatClock,
   formatRating,
@@ -1049,7 +1050,7 @@ export function TrainScreen({ active }: { active: boolean }) {
       if (!base) return;
       const piece = new Chess(base).get(from as Square);
       if (!piece) return;
-      if (!isLegalMove(base, { from, to, promotion: "q" })) return;
+      if (!isLegalMove(exploreFenForSide(base, piece.color), { from, to, promotion: "q" })) return;
       setExploreSelected(null);
       setExploreTargets([]);
       setPromotion({ kind: "explore", from, to, color: piece.color });
@@ -1123,7 +1124,7 @@ export function TrainScreen({ active }: { active: boolean }) {
     }
     if (piece) {
       setExploreSelected(square);
-      setExploreTargets(computeLegalTargets(base, square));
+      setExploreTargets(computeLegalTargets(exploreFenForSide(base, piece.color), square));
     } else {
       setExploreSelected(null);
       setExploreTargets([]);
@@ -1134,18 +1135,19 @@ export function TrainScreen({ active }: { active: boolean }) {
     if (uiPhase !== "review" || !exploring) return false;
     const base = currentExploreFen();
     if (!base) return false;
+    const moving = new Chess(base).get(from as Square);
+    if (!moving) return false;
+    const sideBase = exploreFenForSide(base, moving.color);
 
-    if (needsPromotion(base, from, to) && !promotionPiece) {
-      const piece = new Chess(base).get(from as Square);
-      if (!piece) return false;
-      if (!isLegalMove(base, { from, to, promotion: "q" })) return false;
+    if (needsPromotion(sideBase, from, to) && !promotionPiece) {
+      if (!isLegalMove(sideBase, { from, to, promotion: "q" })) return false;
       setExploreSelected(null);
       setExploreTargets([]);
-      setPromotion({ kind: "explore", from, to, color: piece.color });
+      setPromotion({ kind: "explore", from, to, color: moving.color });
       return true;
     }
 
-    const chess = new Chess(base);
+    const chess = new Chess(sideBase);
     try {
       const move = chess.move({
         from,

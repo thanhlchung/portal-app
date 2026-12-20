@@ -37,7 +37,7 @@ verified against production.
 FR-7 coach explanations are deployed (commit `01186f1`; the grounded-square-reference fallback fix is `a34f0fa`). The live API reports
 `explanation: { mode: "llm", model: "deepseek-flash" }`; `/api/chess/explain` is present and
 returns 401 without a session; and the production Neon database has the `chess_explanation`,
-`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v33. A direct
+`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v34. A direct
 DeepSeek call succeeded. The owner confirmed the authenticated live path in Chrome: the review
 shows **AI coach · cached** with a grounded explanation. The explanation section now also has
 First / Previous / Next / Last controls that step the same board, for readers who do not parse SAN;
@@ -295,6 +295,9 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   corrected. An automated test asserts every text token pair and board notation meets 4.5:1. The
   checked-king marker now uses the same large outer-ring geometry as a capturable-target marker
   (red instead of black), so it is not hidden behind the king.
+- **Explore moves either side.** Selecting a piece of the colour not to move switches the side
+  to move for that move (clearing en passant), so a White piece can be tried even when the reviewed
+  position has Black to move; Explore promotions use the same adjustment.
 - **Review evaluation rail.** A vertical Stockfish rail appears beside the board only in review
   (including Explore), never while solving, placement is active or in a lesson. The player's
   colour is at the bottom, the bar uses a logistic scale, and the footer labels the score from the
@@ -318,7 +321,7 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   is GPL). The module's license and notices are in `apps/pwa/src/chess/`, and the engine's are in
   `apps/pwa/public/engine/COPYING.txt`. The portal itself has no declared license, so incorporating
   this module is a licensing decision the repository owner should make before distributing it.
-- **Tests:** the chess core's 56 tests, its 118 PWA tests, the API profile/import/explanation
+- **Tests:** the chess core's 56 tests, its 121 PWA tests, the API profile/import/explanation
   integration tests, and the portal's chess browser smoke cover the port; the smoke now includes
   an import, real Stockfish analysis and the Personal mode. Provider fetching is unit-tested for
   Lichess/Chess.com normalization and 429 backoff; explanation tests cover legal-line grounding,
@@ -343,13 +346,15 @@ same Neon/Postgres database; it has no second account system, OTP service or API
 
 ![Review evaluation rail and Stockfish readout beside the board](/docs/screenshots/chess-eval-bar.png)
 
+![Explore moving White's queen while Black is the reviewed side to move](/docs/screenshots/chess-explore-either-side.png)
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | API (watch mode) + PWA dev server together |
 | `pnpm dev:api` / `pnpm dev:pwa` | Run one side only |
-| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 collage-maker port tests + 118 chess PWA tests + 56 chess-core tests |
+| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 collage-maker port tests + 121 chess PWA tests + 56 chess-core tests |
 | `pnpm typecheck` | Typecheck every package |
 | `pnpm build` | Production PWA build, including the chess second document |
 | `pnpm --filter @portal/pwa test:chess` | Only the ported chess PWA unit tests |
