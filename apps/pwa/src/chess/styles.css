@@ -4322,3 +4322,90 @@ body {
   font-size: 0.85rem;
   font-weight: 650;
 }
+
+/* Review-only Stockfish rail: player's colour at the bottom, readout in the
+   footer for colour-independent, screen-reader-friendly meaning. */
+.board-eval-layout {
+  display: flex;
+  flex: none;
+  align-items: stretch;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.eval-rail {
+  flex: none;
+  width: 12px;
+  padding: 5px 0;
+  box-sizing: border-box;
+}
+
+.eval-bar {
+  display: flex;
+  flex-direction: column;
+  width: 12px;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid color-mix(in srgb, var(--text) 35%, transparent);
+  border-radius: 999px;
+  background: var(--bg-elevated);
+}
+
+.eval-segment {
+  display: block;
+  width: 100%;
+  flex: none;
+}
+
+.eval-segment.is-white {
+  background: #fffdf8;
+}
+
+.eval-segment.is-black {
+  background: #0b1510;
+}
+
+.eval-rail.is-loading .eval-bar {
+  opacity: 0.55;
+}
+
+.eval-rail.is-error .eval-bar {
+  opacity: 0.3;
+}
+
+.eval-readout {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: 5px;
+  padding: 2px 8px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-elevated);
+  color: var(--text);
+  font-size: 0.68rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.eval-readout strong {
+  font-variant-numeric: tabular-nums;
+}
+
+.eval-depth {
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.board-footer.has-eval {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+
+@media (max-width: 979px) {
+  .eval-rail {
+    padding: 4px 0;
+  }
+}

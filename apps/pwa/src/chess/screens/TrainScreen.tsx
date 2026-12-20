@@ -27,6 +27,7 @@ import {
   legalTargets as computeLegalTargets,
 } from "@chess/core";
 import { ChessBoard } from "../components/ChessBoard";
+import { EvalBar, EvalReadout } from "../components/EvalBar";
 import { DailySummaryDialog } from "../components/DailySummaryDialog";
 import {
   IconBook,
@@ -54,6 +55,7 @@ import { setProfile as setProfileStore, useProfile } from "../lib/profileStore";
 import { getBoardTheme } from "../lib/boardThemes";
 import { checkAlternative } from "../lib/alternatives";
 import { getEngine } from "../lib/engine";
+import { useEngineEval } from "../lib/useEngineEval";
 import {
   formatClock,
   formatRating,
@@ -254,6 +256,8 @@ export function TrainScreen({ active }: { active: boolean }) {
   const boardTargets = exploring ? exploreTargets : moveTargets;
   const orientation = solverColor === "w" ? "white" : "black";
   const boardTheme = getBoardTheme(profile.settings.boardTheme);
+  const evalBarVisible = uiPhase === "review" && profile.settings.showEvalBar;
+  const evaluation = useEngineEval({ fen: boardFen, enabled: evalBarVisible });
   const canInteract = uiPhase === "solving" && sessionPhase === "player" && !promotion;
   const activePlacement = profile.placement.status === "active";
 
@@ -1313,9 +1317,12 @@ export function TrainScreen({ active }: { active: boolean }) {
         footer.offsetHeight +
         rowGap * (stacked ? 3 : 2) +
         (stacked ? panel.offsetHeight : 0);
+      // The eval rail sits beside the square in review. Reserve its width so
+      // the board plus rail still fits the measured row.
+      const rail = evalBarVisible ? 18 : 0;
       const next = Math.max(
         160,
-        Math.min(620, Math.floor(Math.min(width, height - reserved))),
+        Math.min(620, Math.floor(Math.min(width - rail, height - reserved))),
       );
       setBoardSize((previous) => (previous === next ? previous : next));
     };
@@ -1331,7 +1338,7 @@ export function TrainScreen({ active }: { active: boolean }) {
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [active, gameVisible]);
+  }, [active, gameVisible, evalBarVisible]);
 
   const modeStats = useMemo(() => themeStats(profile), [profile]);
   const dailyWeakThemes = useMemo(() => weakThemes(profile), [profile]);
@@ -1516,10 +1523,12 @@ export function TrainScreen({ active }: { active: boolean }) {
           </div>
 
           <div className="board-row" ref={boardRowRef}>
-            <div
-              className="board-shell"
-              style={boardSize ? { width: `${boardSize}px` } : undefined}
-            >
+            <div className={`board-eval-layout ${evalBarVisible ? "has-eval" : ""}`}>
+              {evalBarVisible && <EvalBar evaluation={evaluation} solverColor={solverColor} />}
+              <div
+                className="board-shell"
+                style={boardSize ? { width: `${boardSize}px` } : undefined}
+              >
               <ChessBoard
                 fen={boardFen}
                 orientation={orientation}
@@ -1534,17 +1543,18 @@ export function TrainScreen({ active }: { active: boolean }) {
                 onDrop={handleBoardDrop}
                 onPromotionRequest={requestPromotion}
               />
-              {promotion && (
-                <PromotionPicker
-                  color={promotion.color}
-                  onSelect={choosePromotion}
-                  onCancel={cancelPromotion}
-                />
-              )}
+                {promotion && (
+                  <PromotionPicker
+                    color={promotion.color}
+                    onSelect={choosePromotion}
+                    onCancel={cancelPromotion}
+                  />
+                )}
+              </div>
             </div>
           </div>
 
-          <div className="board-footer" ref={footerRef}>
+          <div className={`board-footer ${evalBarVisible ? "has-eval" : ""}`} ref={footerRef}>
             <h2 className="board-status">
               <span
                 className={`turn-dot ${solverColor === "w" ? "is-white" : "is-black"}`}
@@ -1557,6 +1567,7 @@ export function TrainScreen({ active }: { active: boolean }) {
               <span className="board-meta-sep">·</span>
               You play {playerLabel}
             </span>
+            {evalBarVisible && <EvalReadout evaluation={evaluation} solverColor={solverColor} />}
             {uiPhase === "solving" && timeLeft !== null && (
               <span className={`clock ${timeLeft <= 15 ? "is-low" : ""}`}>
                 <IconClock />

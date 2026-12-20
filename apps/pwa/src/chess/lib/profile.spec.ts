@@ -231,6 +231,7 @@ describe("profile persistence", () => {
       timeLimitSec: 0,
       attemptsPerPuzzle: 3,
       showLegalMoves: true,
+      showEvalBar: true,
       trainingMode: "mixed",
       weakThemeShare: 0.4,
     });
@@ -249,6 +250,7 @@ describe("profile persistence", () => {
     };
     expect(parseProfile(JSON.stringify(legacy))?.settings.attemptsPerPuzzle).toBe(3);
     expect(parseProfile(JSON.stringify(legacy))?.settings.showLegalMoves).toBe(true);
+    expect(parseProfile(JSON.stringify(legacy))?.settings.showEvalBar).toBe(true);
 
     const custom = {
       ...legacy,

@@ -37,7 +37,7 @@ verified against production.
 FR-7 coach explanations are deployed (commit `01186f1`; the grounded-square-reference fallback fix is `a34f0fa`). The live API reports
 `explanation: { mode: "llm", model: "deepseek-flash" }`; `/api/chess/explain` is present and
 returns 401 without a session; and the production Neon database has the `chess_explanation`,
-`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v32. A direct
+`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v33. A direct
 DeepSeek call succeeded. The owner confirmed the authenticated live path in Chrome: the review
 shows **AI coach · cached** with a grounded explanation. The explanation section now also has
 First / Previous / Next / Last controls that step the same board, for readers who do not parse SAN;
@@ -295,6 +295,12 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   corrected. An automated test asserts every text token pair and board notation meets 4.5:1. The
   checked-king marker now uses the same large outer-ring geometry as a capturable-target marker
   (red instead of black), so it is not hidden behind the king.
+- **Review evaluation rail.** A vertical Stockfish rail appears beside the board only in review
+  (including Explore), never while solving, placement is active or in a lesson. The player's
+  colour is at the bottom, the bar uses a logistic scale, and the footer labels the score from the
+  player's perspective (`Stockfish · you +1.2 d10`). Engines are shared, depth 10, debounced at
+  200 ms, stale-result-safe and cached by position. A Board-tab Settings switch
+  ("Show evaluation in review") turns it off.
 - **One portal account.** `/api/chess/profile` stores one JSONB document per user. The sync
   bridge uploads changes, reconciles a new device against the server copy, and asks which copy to
   keep when both have genuinely different progress. Signing out of the portal clears the chess
@@ -312,14 +318,15 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   is GPL). The module's license and notices are in `apps/pwa/src/chess/`, and the engine's are in
   `apps/pwa/public/engine/COPYING.txt`. The portal itself has no declared license, so incorporating
   this module is a licensing decision the repository owner should make before distributing it.
-- **Tests:** the chess core's 56 tests, its 113 PWA tests, the API profile/import/explanation
+- **Tests:** the chess core's 56 tests, its 118 PWA tests, the API profile/import/explanation
   integration tests, and the portal's chess browser smoke cover the port; the smoke now includes
   an import, real Stockfish analysis and the Personal mode. Provider fetching is unit-tested for
   Lichess/Chess.com normalization and 429 backoff; explanation tests cover legal-line grounding,
   invented-move fallback, caching, voting, the rendered prompt and the budget ceiling. The
   explanation UI and its new step-through controls were browser-checked through the template path
   at the device's 512 dp width, keyboard board navigation was exercised through a real move, and
-  a later-miss Qc1 explanation was verified with the real pre-miss FEN and engine PVs.
+  a later-miss Qc1 explanation was verified with the real pre-miss FEN and engine PVs. The review
+  eval rail was browser-checked at 512 and 360 dp, including the settings-off path.
   The original full chess
   browser suite was not moved wholesale; the source and its feature-level checks remain in
   `~/chess`.
@@ -334,13 +341,15 @@ same Neon/Postgres database; it has no second account system, OTP service or API
 
 ![Enlarged red check ring around the checked king](/docs/screenshots/chess-check-ring.png)
 
+![Review evaluation rail and Stockfish readout beside the board](/docs/screenshots/chess-eval-bar.png)
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | API (watch mode) + PWA dev server together |
 | `pnpm dev:api` / `pnpm dev:pwa` | Run one side only |
-| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 collage-maker port tests + 113 chess PWA tests + 56 chess-core tests |
+| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 collage-maker port tests + 118 chess PWA tests + 56 chess-core tests |
 | `pnpm typecheck` | Typecheck every package |
 | `pnpm build` | Production PWA build, including the chess second document |
 | `pnpm --filter @portal/pwa test:chess` | Only the ported chess PWA unit tests |

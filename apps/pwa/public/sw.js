@@ -34,7 +34,7 @@
 // server" notice for a cold start, with v21; the Share portal screen with its
 // own QR encoder, with v22; the merge-size badge on large merge drags, with
 // v23; the Snake game, with v24).
-const VERSION = "v32";
+const VERSION = "v33";
 const SHELL_CACHE = `portal-shell-${VERSION}`;
 const ASSET_CACHE = `portal-assets-${VERSION}`;
 

@@ -90,6 +90,8 @@ export interface Settings {
   attemptsPerPuzzle: number;
   /** Show dots/rings on squares the selected piece can legally move to. */
   showLegalMoves: boolean;
+  /** Show the Stockfish evaluation rail in review; never while solving. */
+  showEvalBar: boolean;
   trainingMode: TrainingMode;
   /** Share of normal mixed practice reserved for the weakest themes. */
   weakThemeShare: number;
@@ -167,6 +169,7 @@ export const DEFAULT_SETTINGS: Settings = {
   timeLimitSec: 0,
   attemptsPerPuzzle: 3,
   showLegalMoves: true,
+  showEvalBar: true,
   trainingMode: "mixed",
   weakThemeShare: 0.4,
 };
@@ -578,6 +581,10 @@ export function parseProfile(raw: string): Profile | null {
       typeof value.settings.showLegalMoves === "boolean"
         ? value.settings.showLegalMoves
         : DEFAULT_SETTINGS.showLegalMoves,
+    showEvalBar:
+      typeof value.settings.showEvalBar === "boolean"
+        ? value.settings.showEvalBar
+        : DEFAULT_SETTINGS.showEvalBar,
     trainingMode:
       value.settings.trainingMode === "mixed" ||
       value.settings.trainingMode === "personal" ||

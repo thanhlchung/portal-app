@@ -845,7 +845,7 @@ Render pipeline. Verified against the live URLs:
   `/engine/stockfish.wasm.js` all return 200.
 - `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
   `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
-- `/sw.js` is v32 after the later-miss explanation fix and lists `/chess.html` as a second document.
+- `/sw.js` is v33 after the review eval rail and lists `/chess.html` as a second document.
 - The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
   `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
   remain healthy.
@@ -902,6 +902,16 @@ Commit `01186f1` added FR-7 and was deployed through the same pipeline. Verified
   position; the route accepts up to 64 PV plies. Verified in the browser with a Qc1 miss after
   Rxe7/Qb1+ (11-move best line, 21-move refutation). Worker v32. API errors now carry the server's
   human message rather than only the code.
+- Review evaluation rail (v33): a 12px vertical Stockfish bar beside the board, review/Explore only
+  and never while solving, placement is active or in a lesson. The player's colour is at the
+  bottom; `evalView` converts with `scoreForColor`, maps with `1/(1+10^(-cp/400))`, clamps mates and
+  labels with `formatScore`. `useEngineEval` uses the shared worker at depth 10, debounces 200ms,
+  discards stale generations and caches by the four immutable FEN fields. The board-size measurement
+  reserves the 18px rail+gap; the footer shows `Stockfish · you +10.1 d10` with `role=status`, while
+  the rail is `aria-hidden` so the readout is the accessible value. A Board-tab Settings switch
+  ("Show evaluation in review") defaults on. Browser-checked at 512/360 dp: the rail matched the
+  462px board, the player side filled 99.7% for +10.1, no horizontal overflow, solving showed no
+  rail and the setting-off path showed none. 118 chess PWA tests now pass.
 - Follow-up: the check marker used the same 34% disc as before and was mostly hidden by the king.
   It now uses the capturable-target ring geometry (`transparent 0–54%, white 56–64%, red 66–78%`),
   so the checked king is as obvious as a piece that can be taken. Worker v31.

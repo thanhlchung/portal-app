@@ -332,6 +332,27 @@ export function SettingsScreen() {
                 </span>
               </button>
             </div>
+            <div className="setting-row">
+              <span>
+                <strong>Show evaluation in review</strong>
+                <span id="eval-bar-help">
+                  Show Stockfish's evaluation rail when reviewing a puzzle, never while solving.
+                </span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={profile.settings.showEvalBar}
+                aria-label="Show evaluation in review"
+                aria-describedby="eval-bar-help"
+                className={`switch ${profile.settings.showEvalBar ? "is-on" : ""}`}
+                onClick={() => update("showEvalBar", !profile.settings.showEvalBar)}
+              >
+                <span className="switch-track">
+                  <span className="switch-thumb" />
+                </span>
+              </button>
+            </div>
           </section>
         )}
 
