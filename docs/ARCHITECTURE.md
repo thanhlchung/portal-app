@@ -845,7 +845,7 @@ Render pipeline. Verified against the live URLs:
   `/engine/stockfish.wasm.js` all return 200.
 - `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
   `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
-- `/sw.js` is v37 after the landing/check pulses and lists `/chess.html` as a second document.
+- `/sw.js` is v38 after the explicit piece slides and lists `/chess.html` as a second document.
 - The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
   `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
   remain healthy.
@@ -926,6 +926,16 @@ Commit `01186f1` added FR-7 and was deployed through the same pipeline. Verified
   `square-landing-pulse` (45% select tint fading out over the final tint); the checked king gets a
   keyed 550ms `square-check-pulse`, triggered once by the `checkSquare` transition rather than on
   every render.
+- Explicit piece slide (v38): react-chessboard's inferred programmatic animation could skip
+  up/left moves (explored Qc1-b2, Rxe7), and review step-through produced no slides. The library
+  animation is disabled (`showAnimations: false`); the board updates immediately and wraps the
+  target piece in a keyed 190ms `.piece-slide` that animates from the previous square, driven by
+  the app's `lastMove` plus `getPositionUpdates`/`getPromotionUpdates` for castling and
+  promotion. Manual drops set a skip so the already-dragged piece is not re-slid. The per-square
+  `isolation` was removed and z-index layering moved to the pieces/pulses to keep a moving piece
+  above neighbouring squares. Verified one 190ms slide for all six review steps (bishop f2-g3,
+  knight b3-c1), Explore Qb2/Qc1 and bishop g3-e5/e5-g3, with the expected offsets. 121 chess
+  PWA tests pass.
 - Explore either-side fix (v34): chess.js only generates or mutates moves for the side to move, so
   selecting the colour not to move left a piece selected with no targets. `exploreFenForSide`
   switches the FEN's active colour for that move and clears en passant; legal-target generation,

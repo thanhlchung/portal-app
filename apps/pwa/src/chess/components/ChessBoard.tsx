@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Chess, type Square } from "chess.js";
-import { Chessboard, defaultPieces } from "react-chessboard";
+import {
+  Chessboard,
+  defaultPieces,
+  fenStringToPositionObject,
+  getPositionUpdates,
+  getPromotionUpdates,
+} from "react-chessboard";
 import type { CSSProperties } from "react";
 import type { Color } from "@chess/core";
 import type { BoardTheme } from "../lib/boardThemes.ts";
@@ -99,6 +105,55 @@ export function ChessBoard({
   onPromotionRequest,
 }: ChessBoardProps) {
   const position = useMemo(() => new Chess(fen), [fen]);
+
+  // The board renders the new position immediately and this wrapper slides the
+  // moved piece in from its previous square. This is deliberately driven by the
+  // app's lastMove rather than the library's FEN-difference inference, which
+  // can skip a move in some directions.
+  const previousFenRef = useRef(fen);
+  const lastMoveRef = useRef(lastMove);
+  lastMoveRef.current = lastMove;
+  const skipSlideRef = useRef(false);
+  const slides = useMemo(() => {
+    const previousFen = previousFenRef.current;
+    previousFenRef.current = fen;
+    const move = lastMoveRef.current;
+    const skipped = skipSlideRef.current;
+    skipSlideRef.current = false;
+    const empty: Record<string, { x: number; y: number; key: string }> = {};
+    if (previousFen === fen || !move || skipped) return empty;
+    try {
+      const oldPosition = fenStringToPositionObject(previousFen, 8, 8);
+      const newPosition = fenStringToPositionObject(fen, 8, 8);
+      let updates: Record<string, string> = getPositionUpdates(
+        oldPosition,
+        newPosition,
+        8,
+        orientation,
+      );
+      if (Object.keys(updates).length === 0) {
+        updates = getPromotionUpdates(oldPosition, newPosition, 8, 8);
+      }
+      // A new puzzle, review reset or other unrelated FEN jump must not slide
+      // pieces across the board. Only animate the move the app actually made.
+      if (updates[move.from] !== move.to) return empty;
+      const sign = orientation === "white" ? 1 : -1;
+      const file = (square: string): number => square.charCodeAt(0) - 97;
+      const rank = (square: string): number => Number(square[1]);
+      const result: Record<string, { x: number; y: number; key: string }> = {};
+      for (const [from, to] of Object.entries(updates)) {
+        result[to] = {
+          x: (file(from) - file(to)) * 100 * sign,
+          y: (rank(to) - rank(from)) * 100 * sign,
+          key: `${fen}-${from}-${to}`,
+        };
+      }
+      return result;
+    } catch {
+      return empty;
+    }
+  }, [fen, orientation]);
+
   const [hoverSquare, setHoverSquare] = useState<string | null>(null);
   const [dragSource, setDragSource] = useState<string | null>(null);
   const [cursor, setCursor] = useState(() => initialKeyboardSquare(selected, orientation));
@@ -329,20 +384,39 @@ export function ChessBoard({
             fontWeight: compact ? 550 : 650,
           },
           squareStyles,
-          squareRenderer: ({ piece, square, children }) => (
-            <div
-              className="square-layer"
-              style={{ width: "100%", height: "100%", ...squareStyles[square] }}
-            >
-              {lastMove?.to === square && (
-                <span
-                  key={`landing-${lastMove.from}-${lastMove.to}-${fen}`}
-                  className="square-landing-pulse"
-                  style={{ backgroundColor: `color-mix(in srgb, ${theme.select} 45%, transparent)` }}
-                  aria-hidden="true"
-                />
-              )}
-              {children}
+          squareRenderer: ({ piece, square, children }) => {
+            const slide = slides[square];
+            return (
+              <div
+                className="square-layer"
+                style={{ width: "100%", height: "100%", ...squareStyles[square] }}
+              >
+                {lastMove?.to === square && (
+                  <span
+                    key={`landing-${lastMove.from}-${lastMove.to}-${fen}`}
+                    className="square-landing-pulse"
+                    style={{
+                      backgroundColor: `color-mix(in srgb, ${theme.select} 45%, transparent)`,
+                    }}
+                    aria-hidden="true"
+                  />
+                )}
+                {slide ? (
+                  <div
+                    key={slide.key}
+                    className="piece-slide"
+                    style={
+                      {
+                        "--slide-x": `${slide.x}%`,
+                        "--slide-y": `${slide.y}%`,
+                      } as CSSProperties
+                    }
+                  >
+                    {children}
+                  </div>
+                ) : (
+                  children
+                )}
               {checkSquare === square && checkPulse > 0 && (
                 <span key={`check-${checkPulse}`} className="square-check-pulse" aria-hidden="true" />
               )}
@@ -351,9 +425,10 @@ export function ChessBoard({
               )}
               <span className="sr-only">{squareDescription(square, piece)}</span>
             </div>
-          ),
+            );
+          },
           animationDurationInMs: 190,
-          showAnimations: true,
+          showAnimations: false,
           allowDragging,
           allowDrawingArrows: false,
           dragActivationDistance: 3,
@@ -387,7 +462,9 @@ export function ChessBoard({
               onPromotionRequest(sourceSquare, targetSquare);
               return false;
             }
-            return onDrop(sourceSquare, targetSquare);
+            const accepted = onDrop(sourceSquare, targetSquare);
+            if (accepted) skipSlideRef.current = true;
+            return accepted;
           },
         }}
       />

@@ -929,7 +929,6 @@ button:disabled {
 
 .square-layer {
   position: relative;
-  isolation: isolate;
   /* Piece slides run ~190ms; the last-move tint, selection, hint and focus
      rings settle over a similar duration instead of snapping. The global
      prefers-reduced-motion rule collapses these transitions. */
@@ -939,10 +938,32 @@ button:disabled {
     outline-color 160ms var(--ease);
 }
 
+.square-layer [data-piece] {
+  position: relative;
+  z-index: 1;
+}
+
+.piece-slide {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  z-index: 10;
+  animation: piece-slide 190ms var(--ease) 1 both;
+}
+
+@keyframes piece-slide {
+  from {
+    transform: translate(var(--slide-x, 0), var(--slide-y, 0));
+  }
+  to {
+    transform: translate(0, 0);
+  }
+}
+
 .square-landing-pulse {
   position: absolute;
   inset: 0;
-  z-index: -1;
+  z-index: 0;
   pointer-events: none;
   animation: square-landing-pulse 120ms var(--ease) 1 both;
 }

@@ -37,7 +37,7 @@ verified against production.
 FR-7 coach explanations are deployed (commit `01186f1`; the grounded-square-reference fallback fix is `a34f0fa`). The live API reports
 `explanation: { mode: "llm", model: "deepseek-flash" }`; `/api/chess/explain` is present and
 returns 401 without a session; and the production Neon database has the `chess_explanation`,
-`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v37. A direct
+`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v38. A direct
 DeepSeek call succeeded. The owner confirmed the authenticated live path in Chrome: the review
 shows **AI coach · cached** with a grounded explanation. The explanation section now also has
 First / Previous / Next / Last controls that step the same board, for readers who do not parse SAN;
@@ -306,11 +306,15 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   the review panel (`Stockfish · you +1.2 d10`), so footer wrapping cannot resize the board.
   Engines are shared, depth 10, debounced at 200 ms, stale-result-safe and cached by position. A
   Board-tab Settings switch ("Show evaluation in review") turns it off.
-- **Board motion.** The piece slide is 190 ms; last-move source/destination tints, selection,
-  hints and focus rings transition over 160–180 ms instead of snapping. The destination square
-  gets a one-off 120 ms settle pulse (45% tint settling into the final 30% tint), and a king first
-  entering check gets a single 550 ms halo pulse. The global `prefers-reduced-motion` rule
-  collapses all of them. Legal-move dots are still `background-image` markers and snap.
+- **Board motion.** The 190 ms piece slide is driven explicitly from the app's last move rather
+  than the library's FEN-difference inference, so up/left moves and bishop/knight slides behave
+  exactly like right/down ones. Review steps, Explore, SAN entry and automatic replies animate;
+  manual drags skip the extra slide because the piece already followed the pointer. Last-move
+  source/destination tints, selection, hints and focus rings transition over 160–180 ms. The
+  destination square gets a one-off 120 ms settle pulse (45% tint settling into the final 30%
+  tint), and a king first entering check gets a single 550 ms halo pulse. The global
+  `prefers-reduced-motion` rule collapses all of them. Legal-move dots are still
+  `background-image` markers and snap.
 - **One portal account.** `/api/chess/profile` stores one JSONB document per user. The sync
   bridge uploads changes, reconciles a new device against the server copy, and asks which copy to
   keep when both have genuinely different progress. Signing out of the portal clears the chess
@@ -339,7 +343,9 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   eval rail was browser-checked at 512 and 360 dp, including the settings-off path, and the board
   stayed 462 px through solving and review after the gutter was reserved. The square transition
   was verified in computed styles and reduced motion was confirmed at 0.01 ms; the landing and
-  check pulses were verified on the correct b1/h1 squares.
+  check pulses were verified on the correct b1/h1 squares. The explicit slide was verified for
+  all six review steps (including bishop f2-g3 and knight b3-c1), Explore Qb2/Qc1 and bishop
+  g3-e5/e5-g3, each with the expected 190 ms offset.
   The original full chess
   browser suite was not moved wholesale; the source and its feature-level checks remain in
   `~/chess`.
