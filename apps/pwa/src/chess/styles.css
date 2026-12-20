@@ -929,6 +929,7 @@ button:disabled {
 
 .square-layer {
   position: relative;
+  isolation: isolate;
   /* Piece slides run ~190ms; the last-move tint, selection, hint and focus
      rings settle over a similar duration instead of snapping. The global
      prefers-reduced-motion rule collapses these transitions. */
@@ -936,6 +937,44 @@ button:disabled {
     background-color 180ms var(--ease),
     box-shadow 180ms var(--ease),
     outline-color 160ms var(--ease);
+}
+
+.square-landing-pulse {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  animation: square-landing-pulse 120ms var(--ease) 1 both;
+}
+
+@keyframes square-landing-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+.square-check-pulse {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 50%;
+  pointer-events: none;
+  animation: square-check-pulse 550ms var(--ease) 1 both;
+}
+
+@keyframes square-check-pulse {
+  0% {
+    box-shadow: 0 0 0 0 rgb(179 59 48 / 0.55);
+  }
+  60% {
+    box-shadow: 0 0 0 10px rgb(179 59 48 / 0);
+  }
+  100% {
+    box-shadow: 0 0 0 0 rgb(179 59 48 / 0);
+  }
 }
 
 .keyboard-cursor {

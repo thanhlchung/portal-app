@@ -139,6 +139,17 @@ export function ChessBoard({
     }
   }, [position]);
 
+  // Play the check pulse once when the checked king appears or changes, not on
+  // every unrelated re-render while the same king remains in check.
+  const [checkPulse, setCheckPulse] = useState(0);
+  const previousCheck = useRef<string | null>(null);
+  useEffect(() => {
+    if (checkSquare && checkSquare !== previousCheck.current) {
+      setCheckPulse((count) => count + 1);
+    }
+    previousCheck.current = checkSquare;
+  }, [checkSquare]);
+
   const squareStyles = useMemo(() => {
     const styles: Record<string, CSSProperties> = {};
     const add = (square: string, style: CSSProperties): void => {
@@ -323,7 +334,18 @@ export function ChessBoard({
               className="square-layer"
               style={{ width: "100%", height: "100%", ...squareStyles[square] }}
             >
+              {lastMove?.to === square && (
+                <span
+                  key={`landing-${lastMove.from}-${lastMove.to}-${fen}`}
+                  className="square-landing-pulse"
+                  style={{ backgroundColor: `color-mix(in srgb, ${theme.select} 45%, transparent)` }}
+                  aria-hidden="true"
+                />
+              )}
               {children}
+              {checkSquare === square && checkPulse > 0 && (
+                <span key={`check-${checkPulse}`} className="square-check-pulse" aria-hidden="true" />
+              )}
               {keyboardFocused && cursor === square && (
                 <span className="keyboard-cursor" aria-hidden="true" />
               )}

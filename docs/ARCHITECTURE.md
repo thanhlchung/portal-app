@@ -845,7 +845,7 @@ Render pipeline. Verified against the live URLs:
   `/engine/stockfish.wasm.js` all return 200.
 - `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
   `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
-- `/sw.js` is v36 after the square highlight transitions and lists `/chess.html` as a second document.
+- `/sw.js` is v37 after the landing/check pulses and lists `/chess.html` as a second document.
 - The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
   `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
   remain healthy.
@@ -921,8 +921,11 @@ Commit `01186f1` added FR-7 and was deployed through the same pipeline. Verified
 - Board motion (v36): `.square-layer` transitions background-color, box-shadow and outline-color
   over 160–180ms, so the last-move source/destination tint fades to its final colour alongside the
   190ms piece slide; selection, hints and focus rings also settle rather than snap. The global
-  `prefers-reduced-motion` rule reduces the computed durations to 0.01ms. Legal-move dots and the
-  check ring use `background-image`; those are still instant.
+  `prefers-reduced-motion` rule reduces the computed durations to 0.01ms. Legal-move dots use
+  `background-image` and are still instant. The destination square also gets a keyed 120ms
+  `square-landing-pulse` (45% select tint fading out over the final tint); the checked king gets a
+  keyed 550ms `square-check-pulse`, triggered once by the `checkSquare` transition rather than on
+  every render.
 - Explore either-side fix (v34): chess.js only generates or mutates moves for the side to move, so
   selecting the colour not to move left a piece selected with no targets. `exploreFenForSide`
   switches the FEN's active colour for that move and clears en passant; legal-target generation,
