@@ -33,6 +33,8 @@ interface ChessBoardProps {
   legalTargets: readonly string[];
   showLegalMoves: boolean;
   lastMove: MovePair | null;
+  /** The rejected move, flashed red after it has been undone. */
+  incorrectMove?: MovePair | null;
   hintSquare?: string | null;
   onSquareClick: (square: string) => void;
   onDrop: (from: string, to: string) => boolean;
@@ -99,6 +101,7 @@ export function ChessBoard({
   legalTargets,
   showLegalMoves,
   lastMove,
+  incorrectMove = null,
   hintSquare,
   onSquareClick,
   onDrop,
@@ -269,12 +272,24 @@ export function ChessBoard({
           "radial-gradient(circle, transparent 0 54%, #fffdf8 56% 64%, #b33b30 66% 78%, transparent 80%)",
       });
     }
+    if (incorrectMove) {
+      const ring = "inset 0 0 0 2px #fffdf8, inset 0 0 0 5px var(--danger)";
+      for (const square of [incorrectMove.from, incorrectMove.to]) {
+        add(square, {
+          backgroundColor: "color-mix(in srgb, var(--danger) 22%, transparent)",
+          outline: "3px solid var(--danger)",
+          outlineOffset: "-5px",
+          boxShadow: ring,
+        });
+      }
+    }
     return styles;
   }, [
     activeSource,
     checkSquare,
     hintSquare,
     hoverSquare,
+    incorrectMove,
     lastMove,
     position,
     showLegalMoves,
@@ -299,8 +314,11 @@ export function ChessBoard({
     if (shownTargets.includes(cursor)) parts.push("legal move");
     if (hintSquare === cursor) parts.push("hint");
     if (checkSquare === cursor) parts.push("in check");
+    if (incorrectMove && (incorrectMove.from === cursor || incorrectMove.to === cursor)) {
+      parts.push("incorrect move");
+    }
     return parts.join(", ");
-  }, [activeSource, checkSquare, cursor, cursorPiece, hintSquare, shownTargets]);
+  }, [activeSource, checkSquare, cursor, cursorPiece, hintSquare, incorrectMove, shownTargets]);
 
   const pieces = useMemo(() => {
     const labelled: Record<
@@ -420,10 +438,20 @@ export function ChessBoard({
               {checkSquare === square && checkPulse > 0 && (
                 <span key={`check-${checkPulse}`} className="square-check-pulse" aria-hidden="true" />
               )}
+              {incorrectMove?.to === square && (
+                <span className="incorrect-mark" aria-hidden="true">
+                  ×
+                </span>
+              )}
               {keyboardFocused && cursor === square && (
                 <span className="keyboard-cursor" aria-hidden="true" />
               )}
-              <span className="sr-only">{squareDescription(square, piece)}</span>
+              <span className="sr-only">
+                {squareDescription(square, piece)}
+                {incorrectMove?.from === square || incorrectMove?.to === square
+                  ? ", incorrect move"
+                  : ""}
+              </span>
             </div>
             );
           },

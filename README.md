@@ -37,7 +37,7 @@ verified against production.
 FR-7 coach explanations are deployed (commit `01186f1`; the grounded-square-reference fallback fix is `a34f0fa`). The live API reports
 `explanation: { mode: "llm", model: "deepseek-flash" }`; `/api/chess/explain` is present and
 returns 401 without a session; and the production Neon database has the `chess_explanation`,
-`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v41. A direct
+`chess_explanation_vote` and `chess_llm_usage` tables. The service worker is v42. A direct
 DeepSeek call succeeded. The owner confirmed the authenticated live path in Chrome: the review
 shows **AI coach · cached** with a grounded explanation. The explanation section now also has
 First / Previous / Next / Last controls that step the same board, for readers who do not parse SAN;
@@ -318,6 +318,12 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   rail and readout are off by default. Difficulty, live evaluation and
   confirmation persist in the profile. After each Play search the engine restores Skill Level 20,
   so review evaluation and alternative-move checks remain full strength. Worker v39.
+- **Wrong-move feedback.** A rejected move plays a distinct descending square-wave “no” tone,
+  separate from the solved chirp and the softer hint/time-out miss. The source and destination
+  squares flash red with an × on the destination while the move is undone; a rejected capture
+  therefore shows the captured piece back under the ×. The dock message turns red, the squares
+  clear after 700 ms, and screen readers get an “incorrect move” square description. The Personal
+  strict-line fix uses the same cue.
 - **Board motion.** The 190 ms piece slide is driven explicitly from the app's last move rather
   than the library's FEN-difference inference, so up/left moves and bishop/knight slides behave
   exactly like right/down ones. Review steps, Explore, SAN entry and automatic replies animate;
@@ -344,7 +350,7 @@ same Neon/Postgres database; it has no second account system, OTP service or API
   is GPL). The module's license and notices are in `apps/pwa/src/chess/`, and the engine's are in
   `apps/pwa/public/engine/COPYING.txt`. The portal itself has no declared license, so incorporating
   this module is a licensing decision the repository owner should make before distributing it.
-- **Tests:** the chess core's 56 tests, its 129 PWA tests, the API profile/import/explanation
+- **Tests:** the chess core's 56 tests, its 130 PWA tests, the API profile/import/explanation
   integration tests, and the portal's chess browser smoke cover the port; the smoke now includes
   an import, real Stockfish analysis and the Personal mode. Provider fetching is unit-tested for
   Lichess/Chess.com normalization and 429 backoff; explanation tests cover legal-line grounding,
@@ -384,13 +390,15 @@ same Neon/Postgres database; it has no second account system, OTP service or API
 
 ![A Personal puzzle rejecting an off-line move and consuming an attempt](/docs/screenshots/chess-personal-strict.png)
 
+![A rejected capture: red source/destination squares and an × while the pawn is restored](/docs/screenshots/chess-wrong-move.png)
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `pnpm dev` | API (watch mode) + PWA dev server together |
 | `pnpm dev:api` / `pnpm dev:pwa` | Run one side only |
-| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 collage-maker port tests + 129 chess PWA tests + 56 chess-core tests |
+| `pnpm test` | Integration tests (real Postgres, real auth, real routes) + headless game-engine tests + the 176 collage-maker port tests + 130 chess PWA tests + 56 chess-core tests |
 | `pnpm typecheck` | Typecheck every package |
 | `pnpm build` | Production PWA build, including the chess second document |
 | `pnpm --filter @portal/pwa test:chess` | Only the ported chess PWA unit tests |

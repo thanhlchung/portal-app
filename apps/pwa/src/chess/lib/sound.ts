@@ -47,6 +47,17 @@ export function playMove(enabled: boolean): void {
   tone(260, 0.05, 0, "triangle", 0.045);
 }
 
+/**
+ * A rejected move: a short descending minor second on a square wave. It is
+ * deliberately distinct from the move/capture click, the solved arpeggio and
+ * the softer sine "miss" used for hints and time-outs.
+ */
+export function playIncorrect(enabled: boolean): void {
+  if (!enabled) return;
+  tone(311.13, 0.1, 0, "square", 0.028);
+  tone(277.18, 0.16, 0.085, "square", 0.026);
+}
+
 export function playCapture(enabled: boolean): void {
   if (!enabled) return;
   tone(170, 0.07, 0, "triangle", 0.06);

@@ -26,7 +26,7 @@ import {
   type TrainingMode,
   legalTargets as computeLegalTargets,
 } from "@chess/core";
-import { ChessBoard } from "../components/ChessBoard";
+import { ChessBoard, type MovePair } from "../components/ChessBoard";
 import { EvalBar } from "../components/EvalBar";
 import { DailySummaryDialog } from "../components/DailySummaryDialog";
 import {
@@ -62,7 +62,7 @@ import {
   formatClock,
   formatRating,
 } from "../lib/format";
-import { playMiss, playMove, playSuccess, unlockAudio } from "../lib/sound";
+import { playIncorrect, playMiss, playMove, playSuccess, unlockAudio } from "../lib/sound";
 import { themeStats } from "../lib/stats";
 import { themeMastery } from "../lib/mastery";
 import {
@@ -174,6 +174,7 @@ export function TrainScreen({ active }: { active: boolean }) {
   const [fen, setFen] = useState(EMPTY_FEN);
   const [solverColor, setSolverColor] = useState<Color>("w");
   const [lastMove, setLastMove] = useState<MoveTarget | null>(null);
+  const [incorrectMove, setIncorrectMove] = useState<MovePair | null>(null);
   const [selectedSquare, setSelectedSquare] = useState<string | null>(null);
   const [moveTargets, setMoveTargets] = useState<string[]>([]);
   const [hintLevel, setHintLevel] = useState(0);
@@ -212,6 +213,7 @@ export function TrainScreen({ active }: { active: boolean }) {
   const sessionRef = useRef<SolverSession | null>(null);
   const hintLevelRef = useRef(0);
   const autoTimerRef = useRef<number | null>(null);
+  const incorrectTimerRef = useRef<number | null>(null);
   const timeRemainingRef = useRef(0);
   const pendingStartRef = useRef(false);
   const pendingOptionsRef = useRef<StartOptions | undefined>(undefined);
@@ -275,6 +277,23 @@ export function TrainScreen({ active }: { active: boolean }) {
     }
   }
 
+  function clearIncorrectMove(): void {
+    if (incorrectTimerRef.current !== null) {
+      window.clearTimeout(incorrectTimerRef.current);
+      incorrectTimerRef.current = null;
+    }
+    setIncorrectMove(null);
+  }
+
+  function showIncorrectMove(move: MovePair): void {
+    clearIncorrectMove();
+    setIncorrectMove({ from: move.from, to: move.to });
+    incorrectTimerRef.current = window.setTimeout(() => {
+      incorrectTimerRef.current = null;
+      setIncorrectMove(null);
+    }, 700);
+  }
+
   function clearSelection(): void {
     setSelectedSquare(null);
     setMoveTargets([]);
@@ -295,6 +314,7 @@ export function TrainScreen({ active }: { active: boolean }) {
   }
 
   function resetBoardState(): void {
+    clearIncorrectMove();
     setResult(null);
     setEngineNote(null);
     setReviewIndex(0);
@@ -398,8 +418,10 @@ export function TrainScreen({ active }: { active: boolean }) {
               : "Missed.",
     );
     const sound = profileRef.current.settings.sound;
-    if (solved) playSuccess(sound);
+    if (reason === "wrong") playIncorrect(sound);
+    else if (solved) playSuccess(sound);
     else playMiss(sound);
+    clearIncorrectMove();
   }
 
   function scheduleOpponentReply(run: RunContext, session: SolverSession): void {
@@ -895,6 +917,7 @@ export function TrainScreen({ active }: { active: boolean }) {
     ) {
       return false;
     }
+    clearIncorrectMove();
     // Personal puzzles ask for the imported-game engine line. Even a move the
     // engine would rate as equally winning is outside that exercise, so only
     // the stored line (or a checkmate) solves it.
@@ -974,6 +997,8 @@ export function TrainScreen({ active }: { active: boolean }) {
         session.retryRejectedAlternate();
         setUiPhase("solving");
         syncSession(session);
+        if (move) showIncorrectMove(move);
+        playIncorrect(profileRef.current.settings.sound);
         setFeedback("Not quite — try another move.");
         setAnnouncement(
           `Not quite. ${remaining} ${remaining === 1 ? "attempt" : "attempts"} left.`,
@@ -1581,6 +1606,7 @@ export function TrainScreen({ active }: { active: boolean }) {
                 legalTargets={boardTargets}
                 showLegalMoves={profile.settings.showLegalMoves}
                 lastMove={boardLastMove}
+                incorrectMove={incorrectMove}
                 hintSquare={uiPhase === "solving" ? hintSquare : null}
                 onSquareClick={handleBoardSquareClick}
                 onDrop={handleBoardDrop}
