@@ -845,7 +845,7 @@ Render pipeline. Verified against the live URLs:
   `/engine/stockfish.wasm.js` all return 200.
 - `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
   `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
-- `/sw.js` is v44 after the eased evaluation rail and lists `/chess.html` as a second document.
+- `/sw.js` is v45 after the Play best-move suggestion and lists `/chess.html` as a second document.
 - The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
   `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
   remain healthy.
@@ -977,6 +977,13 @@ Commit `01186f1` added FR-7 and was deployed through the same pipeline. Verified
   when `solverColor` changes and Train also keys the bar by puzzle id. Trace at 360dp: review
   opened at 154/154 (50/50), reached 307/0.89 over ~700ms for +10.1; stepping back held
   307/307.09 while loading, then eased to 307.33/0.66 for +10.7. 131 chess PWA tests now pass.
+- Play best-move suggestion (v45): with Live evaluation on, `bestMoveSuggestion` converts the
+  engine's UCI best move to SAN for the player's turn and Play shows it in the panel (aria-live)
+  while `ChessBoard` draws the library arrow in the theme hint colour and from/to hint rings.
+  It is hidden when side to move is Stockfish, while the engine thinks, or while a pending move
+  waits for Confirm. The option is labelled "Live evaluation & best move" in Play and Settings.
+  Browser-verified at 360dp: start showed Best e4 with e2/e4 outline and arrow; pending showed
+  none; after the reply Best d4; live evaluation off showed none. 135 chess PWA tests now pass.
 - Explore either-side fix (v34): chess.js only generates or mutates moves for the side to move, so
   selecting the colour not to move left a piece selected with no targets. `exploreFenForSide`
   switches the FEN's active colour for that move and clears en passant; legal-target generation,

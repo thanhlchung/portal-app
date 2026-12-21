@@ -4480,8 +4480,34 @@ body {
 
 .review-readout-row {
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-start;
+  gap: 6px;
   margin: 0 0 2px;
+}
+
+.eval-suggestion {
+  display: inline-flex;
+  flex: none;
+  align-items: baseline;
+  gap: 4px;
+  padding: 2px 8px;
+  border: 1px solid color-mix(in srgb, var(--accent) 38%, transparent);
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--text);
+  font-size: 0.68rem;
+  line-height: 1.25;
+  white-space: nowrap;
+}
+
+.eval-suggestion strong {
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.eval-suggestion .eyebrow {
+  font-size: 0.55rem;
 }
 
 @media (max-width: 979px) {

@@ -3,6 +3,7 @@ import { Chess, type Move, type Square } from "chess.js";
 import type { Color } from "@chess/core";
 import { ChessBoard } from "../components/ChessBoard";
 import { EvalBar, EvalReadout } from "../components/EvalBar";
+import { bestMoveSuggestion } from "../lib/bestMove";
 import { PromotionPicker } from "../components/PromotionPicker";
 import { getBoardTheme } from "../lib/boardThemes";
 import { getEngine } from "../lib/engine";
@@ -67,6 +68,10 @@ export function PlayScreen({ active }: { active: boolean }) {
   const boardTheme = getBoardTheme(profile.settings.boardTheme);
   const evaluation = useEngineEval({ fen, enabled: active && showEval });
   const playerTurn = !gameOver && !pending && !thinking && position.turn() === playerColor;
+  const bestMove = useMemo(
+    () => (showEval ? bestMoveSuggestion(evaluation, fen, playerColor, playerTurn) : null),
+    [evaluation, fen, playerColor, playerTurn, showEval],
+  );
 
   const targets = useMemo<string[]>(() => {
     if (!selected || !playerTurn || promotion) return [];
@@ -384,6 +389,7 @@ export function PlayScreen({ active }: { active: boolean }) {
               legalTargets={targets}
               showLegalMoves={profile.settings.showLegalMoves}
               lastMove={lastMove}
+              suggestedMove={bestMove ? { from: bestMove.from, to: bestMove.to } : null}
               hintSquare={null}
               onSquareClick={handleSquareClick}
               onDrop={handleDrop}
@@ -425,6 +431,17 @@ export function PlayScreen({ active }: { active: boolean }) {
           {showEval && (
             <div className="review-readout-row">
               <EvalReadout evaluation={evaluation} solverColor={playerColor} />
+              {bestMove && (
+                <span
+                  className="eval-suggestion"
+                  role="status"
+                  aria-live="polite"
+                  aria-label={`Best move ${bestMove.san}`}
+                >
+                  <span className="eyebrow">Best</span>
+                  <strong>{bestMove.san}</strong>
+                </span>
+              )}
             </div>
           )}
           <div className="play-side-row">
@@ -473,14 +490,14 @@ export function PlayScreen({ active }: { active: boolean }) {
 
           <div className="setting-row">
             <span>
-              <strong>Live evaluation</strong>
-              <span>Show Stockfish's rail during the game. Off by default.</span>
+              <strong>Live evaluation &amp; best move</strong>
+              <span>Show Stockfish's rail and suggested best move. Off by default.</span>
             </span>
             <button
               type="button"
               role="switch"
               aria-checked={profile.settings.playShowEval}
-              aria-label="Show live evaluation"
+              aria-label="Show live evaluation and best move"
               className={`switch ${profile.settings.playShowEval ? "is-on" : ""}`}
               onClick={() => updateSetting("playShowEval", !profile.settings.playShowEval)}
             >

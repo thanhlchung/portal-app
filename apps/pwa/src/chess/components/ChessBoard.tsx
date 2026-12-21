@@ -35,6 +35,8 @@ interface ChessBoardProps {
   lastMove: MovePair | null;
   /** The rejected move, flashed red after it has been undone. */
   incorrectMove?: MovePair | null;
+  /** Stockfish's suggested move for the player, drawn as an arrow + hints. */
+  suggestedMove?: MovePair | null;
   hintSquare?: string | null;
   onSquareClick: (square: string) => void;
   onDrop: (from: string, to: string) => boolean;
@@ -102,6 +104,7 @@ export function ChessBoard({
   showLegalMoves,
   lastMove,
   incorrectMove = null,
+  suggestedMove = null,
   hintSquare,
   onSquareClick,
   onDrop,
@@ -238,6 +241,15 @@ export function ChessBoard({
         boxShadow: `${contrastRing}${styles[hintSquare]?.boxShadow ? `, ${styles[hintSquare].boxShadow}` : ""}`,
       });
     }
+    if (suggestedMove) {
+      for (const square of [suggestedMove.from, suggestedMove.to]) {
+        add(square, {
+          outline: `3px solid ${theme.hint}`,
+          outlineOffset: "-5px",
+          boxShadow: `${contrastRing}${styles[square]?.boxShadow ? `, ${styles[square].boxShadow}` : ""}`,
+        });
+      }
+    }
 
     if (
       showLegalMoves &&
@@ -291,6 +303,7 @@ export function ChessBoard({
     hoverSquare,
     incorrectMove,
     lastMove,
+    suggestedMove,
     position,
     showLegalMoves,
     shownTargets,
@@ -451,6 +464,9 @@ export function ChessBoard({
                 {incorrectMove?.from === square || incorrectMove?.to === square
                   ? ", incorrect move"
                   : ""}
+                {suggestedMove?.from === square || suggestedMove?.to === square
+                  ? ", suggested move"
+                  : ""}
               </span>
             </div>
             );
@@ -459,6 +475,17 @@ export function ChessBoard({
           showAnimations: false,
           allowDragging,
           allowDrawingArrows: false,
+          arrows: suggestedMove
+            ? [
+                {
+                  startSquare: suggestedMove.from,
+                  endSquare: suggestedMove.to,
+                  color: theme.hint,
+                },
+              ]
+            : [],
+          clearArrowsOnClick: false,
+          clearArrowsOnPositionChange: false,
           dragActivationDistance: 3,
           canDragPiece: ({ piece }) => {
             if (movable === "none") return false;

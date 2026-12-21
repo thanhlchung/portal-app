@@ -313,17 +313,17 @@ export function SettingsScreen() {
             </label>
             <div className="setting-row">
               <span>
-                <strong>Show live evaluation</strong>
+                <strong>Show live evaluation &amp; best move</strong>
                 <span id="settings-play-eval-help">
-                  Display Stockfish's evaluation rail while playing. Off by default so the game
-                  stays unhinted.
+                  Display Stockfish's evaluation rail and suggested best move while playing. Off
+                  by default so the game stays unhinted.
                 </span>
               </span>
               <button
                 type="button"
                 role="switch"
                 aria-checked={profile.settings.playShowEval}
-                aria-label="Show live evaluation while playing"
+                aria-label="Show live evaluation and best move while playing"
                 aria-describedby="settings-play-eval-help"
                 className={`switch ${profile.settings.playShowEval ? "is-on" : ""}`}
                 onClick={() => update("playShowEval", !profile.settings.playShowEval)}
