@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import type { Color } from "@chess/core";
 import { evalView } from "../lib/evalBar";
 import type { EngineEvalState } from "../lib/useEngineEval";
@@ -14,7 +15,18 @@ interface EvalBarProps {
  */
 export function EvalBar({ evaluation, solverColor }: EvalBarProps) {
   const view = evaluation.status === "ready" && evaluation.score ? evalView(evaluation.score, solverColor) : null;
-  const probability = view?.winProbability ?? 0.5;
+  // Keep the last rendered height while a new position is being searched so
+  // the rail eases from the previous evaluation instead of jumping to 50%.
+  // The readout still shows "…" until the new value is ready; reset only when
+  // the player's colour (and so the bottom of the rail) flips.
+  const lastProbability = useRef(0.5);
+  const lastSolverColor = useRef(solverColor);
+  if (lastSolverColor.current !== solverColor) {
+    lastSolverColor.current = solverColor;
+    lastProbability.current = 0.5;
+  }
+  if (view) lastProbability.current = view.winProbability;
+  const probability = view ? view.winProbability : lastProbability.current;
   const playerClass = solverColor === "w" ? "is-white" : "is-black";
   const opponentClass = solverColor === "w" ? "is-black" : "is-white";
   return (

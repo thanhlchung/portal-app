@@ -1589,7 +1589,11 @@ export function TrainScreen({ active }: { active: boolean }) {
             <div className={`board-eval-layout ${evalRailReserved ? "has-eval" : ""}`}>
               {evalRailReserved &&
                 (evalBarVisible ? (
-                  <EvalBar evaluation={evaluation} solverColor={solverColor} />
+                  <EvalBar
+                    key={puzzle?.id ?? "none"}
+                    evaluation={evaluation}
+                    solverColor={solverColor}
+                  />
                 ) : (
                   <div className="eval-rail-placeholder" aria-hidden="true" />
                 ))}

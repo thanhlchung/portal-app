@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import type { RawEngineScore } from "@chess/core";
+import { evalWinProbability } from "../lib/evalBar";
 import { EvalBar, EvalReadout } from "./EvalBar.tsx";
 
 const whiteWinning: RawEngineScore = { sideToMove: "w", type: "cp", value: 200, depth: 10 };
@@ -16,6 +17,16 @@ describe("EvalBar", () => {
       <EvalBar evaluation={{ status: "ready", score: whiteWinning, depth: 10 }} solverColor="b" />,
     );
     expect(blackHtml).toContain("is-black");
+  });
+
+  it("renders the player's logistic share on the rail", () => {
+    const html = renderToStaticMarkup(
+      <EvalBar evaluation={{ status: "ready", score: whiteWinning, depth: 10 }} solverColor="w" />,
+    );
+    const heights = [...html.matchAll(/height:([\d.]+)%/g)].map((match) => Number(match[1]));
+    expect(heights).toHaveLength(2);
+    expect(heights[0]! + heights[1]!).toBeCloseTo(100, 3);
+    expect(heights[1]).toBeCloseTo(evalWinProbability(200) * 100, 3);
   });
 
   it("shows a readable label and depth, and a loading/error state", () => {
