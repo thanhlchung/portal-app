@@ -845,7 +845,7 @@ Render pipeline. Verified against the live URLs:
   `/engine/stockfish.wasm.js` all return 200.
 - `/utilities/chess` returns the portal shell; a signed-out visit shows portal sign-in. A direct
   `/chess.html` also redirects to `/utilities/chess` and the portal sign-in.
-- `/sw.js` is v45 after the Play best-move suggestion and lists `/chess.html` as a second document.
+- `/sw.js` is v46 after the Play assist split and lists `/chess.html` as a second document.
 - The API's CORS preflight on `/api/chess/profile` now allows `PUT`; `/api/chess/profile` and
   `/api/chess/import` both return `401` without a session. The proxy rewrite and `/api/health`
   remain healthy.

@@ -313,20 +313,42 @@ export function SettingsScreen() {
             </label>
             <div className="setting-row">
               <span>
-                <strong>Show live evaluation &amp; best move</strong>
+                <strong>Show live evaluation</strong>
                 <span id="settings-play-eval-help">
-                  Display Stockfish's evaluation rail and suggested best move while playing. Off
-                  by default so the game stays unhinted.
+                  Display Stockfish's evaluation rail while playing. Off by default so the game
+                  stays unhinted.
                 </span>
               </span>
               <button
                 type="button"
                 role="switch"
                 aria-checked={profile.settings.playShowEval}
-                aria-label="Show live evaluation and best move while playing"
+                aria-label="Show live evaluation while playing"
                 aria-describedby="settings-play-eval-help"
                 className={`switch ${profile.settings.playShowEval ? "is-on" : ""}`}
                 onClick={() => update("playShowEval", !profile.settings.playShowEval)}
+              >
+                <span className="switch-track">
+                  <span className="switch-thumb" />
+                </span>
+              </button>
+            </div>
+            <div className="setting-row">
+              <span>
+                <strong>Show best move hint</strong>
+                <span id="settings-play-best-help">
+                  Display Stockfish's best move and board arrow for your position while playing.
+                  Off by default.
+                </span>
+              </span>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={profile.settings.playShowBestMove}
+                aria-label="Show best move hint while playing"
+                aria-describedby="settings-play-best-help"
+                className={`switch ${profile.settings.playShowBestMove ? "is-on" : ""}`}
+                onClick={() => update("playShowBestMove", !profile.settings.playShowBestMove)}
               >
                 <span className="switch-track">
                   <span className="switch-thumb" />

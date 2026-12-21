@@ -262,6 +262,7 @@ describe("profile persistence", () => {
       weakThemeShare: 0.4,
       playDifficulty: "club",
       playShowEval: false,
+      playShowBestMove: false,
       playConfirmMove: true,
     });
   });
@@ -282,6 +283,7 @@ describe("profile persistence", () => {
     expect(parseProfile(JSON.stringify(legacy))?.settings.showEvalBar).toBe(true);
     expect(parseProfile(JSON.stringify(legacy))?.settings.playDifficulty).toBe("club");
     expect(parseProfile(JSON.stringify(legacy))?.settings.playShowEval).toBe(false);
+    expect(parseProfile(JSON.stringify(legacy))?.settings.playShowBestMove).toBe(false);
     expect(parseProfile(JSON.stringify(legacy))?.settings.playConfirmMove).toBe(true);
 
     const custom = {
@@ -300,6 +302,8 @@ describe("profile persistence", () => {
     expect(parsed?.settings.showLegalMoves).toBe(false);
     expect(parsed?.settings.playDifficulty).toBe("expert");
     expect(parsed?.settings.playShowEval).toBe(true);
+    // The old combined switch migrates to the new best-move option.
+    expect(parsed?.settings.playShowBestMove).toBe(true);
     expect(parsed?.settings.playConfirmMove).toBe(false);
 
     expect(

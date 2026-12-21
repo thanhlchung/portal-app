@@ -113,6 +113,8 @@ export interface Settings {
   playDifficulty: PlayDifficultyId;
   /** Show the live evaluation rail while playing (off by default to avoid spoilers). */
   playShowEval: boolean;
+  /** Show Stockfish's best move and board arrow while playing. */
+  playShowBestMove: boolean;
   /** Ask for confirmation after the player's move before Stockfish replies. */
   playConfirmMove: boolean;
 }
@@ -194,6 +196,7 @@ export const DEFAULT_SETTINGS: Settings = {
   weakThemeShare: 0.4,
   playDifficulty: DEFAULT_PLAY_DIFFICULTY,
   playShowEval: false,
+  playShowBestMove: false,
   playConfirmMove: true,
 };
 
@@ -627,6 +630,12 @@ export function parseProfile(raw: string): Profile | null {
       typeof value.settings.playShowEval === "boolean"
         ? value.settings.playShowEval
         : DEFAULT_SETTINGS.playShowEval,
+    // Profiles created while "Live evaluation & best move" was one switch keep
+    // their best-move hint; otherwise the new hint starts off.
+    playShowBestMove:
+      typeof value.settings.playShowBestMove === "boolean"
+        ? value.settings.playShowBestMove
+        : value.settings.playShowEval === true,
     playConfirmMove:
       typeof value.settings.playConfirmMove === "boolean"
         ? value.settings.playConfirmMove

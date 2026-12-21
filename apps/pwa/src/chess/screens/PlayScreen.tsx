@@ -64,13 +64,14 @@ export function PlayScreen({ active }: { active: boolean }) {
   const position = useMemo(() => new Chess(fen), [fen]);
   const gameOver = position.isGameOver();
   const showEval = profile.settings.playShowEval;
+  const showBestMove = profile.settings.playShowBestMove;
   const difficulty = getPlayDifficulty(profile.settings.playDifficulty);
   const boardTheme = getBoardTheme(profile.settings.boardTheme);
-  const evaluation = useEngineEval({ fen, enabled: active && showEval });
+  const evaluation = useEngineEval({ fen, enabled: active && (showEval || showBestMove) });
   const playerTurn = !gameOver && !pending && !thinking && position.turn() === playerColor;
   const bestMove = useMemo(
-    () => (showEval ? bestMoveSuggestion(evaluation, fen, playerColor, playerTurn) : null),
-    [evaluation, fen, playerColor, playerTurn, showEval],
+    () => (showBestMove ? bestMoveSuggestion(evaluation, fen, playerColor, playerTurn) : null),
+    [evaluation, fen, playerColor, playerTurn, showBestMove],
   );
 
   const targets = useMemo<string[]>(() => {
@@ -190,7 +191,7 @@ export function PlayScreen({ active }: { active: boolean }) {
         footer.offsetHeight +
         rowGap * (stacked ? 3 : 2) +
         (stacked ? panel.offsetHeight : 0);
-      const rail = showEval ? 18 : 0;
+      const rail = 18;
       const next = Math.max(
         160,
         Math.min(620, Math.floor(Math.min(width - rail, height - reserved))),
@@ -209,7 +210,7 @@ export function PlayScreen({ active }: { active: boolean }) {
       observer.disconnect();
       window.removeEventListener("resize", measure);
     };
-  }, [active, showEval]);
+  }, [active]);
 
   function updateSetting<K extends keyof Settings>(key: K, value: Settings[K]): void {
     setProfile((previous) => ({
@@ -370,8 +371,12 @@ export function PlayScreen({ active }: { active: boolean }) {
       </div>
 
       <div className="board-row" ref={boardRowRef}>
-        <div className={`board-eval-layout ${showEval ? "has-eval" : ""}`}>
-          {showEval && <EvalBar evaluation={evaluation} solverColor={playerColor} />}
+        <div className="board-eval-layout has-eval">
+          {showEval ? (
+            <EvalBar evaluation={evaluation} solverColor={playerColor} />
+          ) : (
+            <div className="eval-rail-placeholder" aria-hidden="true" />
+          )}
           <div
             className="board-shell"
             style={boardSize ? { width: `${boardSize}px` } : undefined}
@@ -428,9 +433,9 @@ export function PlayScreen({ active }: { active: boolean }) {
       <aside className="panel play-panel" ref={panelRef} aria-label="Play controls">
         <div className="play-panel-body">
           {playActions && <div className="play-panel-actions">{playActions}</div>}
-          {showEval && (
+          {(showEval || bestMove) && (
             <div className="review-readout-row">
-              <EvalReadout evaluation={evaluation} solverColor={playerColor} />
+              {showEval && <EvalReadout evaluation={evaluation} solverColor={playerColor} />}
               {bestMove && (
                 <span
                   className="eval-suggestion"
@@ -490,16 +495,35 @@ export function PlayScreen({ active }: { active: boolean }) {
 
           <div className="setting-row">
             <span>
-              <strong>Live evaluation &amp; best move</strong>
-              <span>Show Stockfish's rail and suggested best move. Off by default.</span>
+              <strong>Live evaluation</strong>
+              <span>Show Stockfish's evaluation rail during the game. Off by default.</span>
             </span>
             <button
               type="button"
               role="switch"
               aria-checked={profile.settings.playShowEval}
-              aria-label="Show live evaluation and best move"
+              aria-label="Show live evaluation"
               className={`switch ${profile.settings.playShowEval ? "is-on" : ""}`}
               onClick={() => updateSetting("playShowEval", !profile.settings.playShowEval)}
+            >
+              <span className="switch-track">
+                <span className="switch-thumb" />
+              </span>
+            </button>
+          </div>
+
+          <div className="setting-row">
+            <span>
+              <strong>Best move hint</strong>
+              <span>Show Stockfish's best move and arrow for your position during the game.</span>
+            </span>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={profile.settings.playShowBestMove}
+              aria-label="Show best move hint"
+              className={`switch ${profile.settings.playShowBestMove ? "is-on" : ""}`}
+              onClick={() => updateSetting("playShowBestMove", !profile.settings.playShowBestMove)}
             >
               <span className="switch-track">
                 <span className="switch-thumb" />
